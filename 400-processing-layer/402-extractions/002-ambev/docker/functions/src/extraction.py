@@ -184,7 +184,7 @@ def incremental_extraction(extract_date, connection_parameters, table_name, colu
         table_name (string): Nome da tabela que deve ser extraída
         update_column_name (string): Nome da coluna que possui a informação de data de atualização do registro no banco
         raw_bucket_name (string): URI do S3 e path onde o dado deve ser escrito depois de extraído
-        source_name (string): Nome da área de negócio que o dado faz parte no cilia
+        source_name (string): Nome da área de negócio que o dado faz parte no 
         dtype (_type_): Dicionário com mapeamento de coluna e tipagem que deve ser escrita
 
     Raises:
@@ -359,7 +359,8 @@ def main():
 
         input_step = json.loads(os.environ.get('INPUT'))
   
-        #task_token = os.environ.get('TASK_TOKEN_ENV_VARIABLE')
+        task_token = os.environ.get('TASK_TOKEN_ENV_VARIABLE')
+        print(task_token)
         region = os.environ['REGION']
         secret_name = os.environ['SECRET_NAME']
         raw_bucket_name = os.environ['RAW_BUCKET_NAME']
@@ -400,7 +401,7 @@ def main():
         # if input_extract_date:
         #     input_extract_date = str_to_date(input_extract_date) 
 
-        # Carga completa desde a data definida ou se não for definida, desde 2013-04-10 como definido junto ao cilia
+        # Carga completa desde a data definida ou se não for definida, desde 2013-04-10 como definido junto ao 
         # if full_load:
         #     result = full_load_extraction(connection_parameters,table_name, raw_bucket_name, source_name,dtype)
 
