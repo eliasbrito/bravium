@@ -1,4 +1,11 @@
-
+data "aws_ssm_parameter" "dynamodb_config_ingestion_tables_name" {
+  name            = "/${terraform.workspace}/dynamodb-config-ingestion-tables/name"
+  with_decryption = true
+}
+data "aws_ssm_parameter" "dynamodb_config_ingestion_tables_arn" {
+  name            = "/${terraform.workspace}/dynamodb-config-ingestion-tables/arn"
+  with_decryption = true
+}
 ######################################################################################################################
 # RESOURCE CONFIGURATION
 ######################################################################################################################
@@ -25,7 +32,8 @@ resource "aws_ecs_task_definition" "ecs_task_definition" {
           {"name": "SECRET_NAME", "value": "${var.secrets_cred_name}"},
           {"name": "SOURCE_NAME", "value": "${var.source_name}"},
           {"name": "OWNER_NAME", "value": "${var.owner_name}"}, 
-          {"name": "CONTEXT_NAME", "value": "${var.context_name}"}                
+          {"name": "CONTEXT_NAME", "value": "${var.context_name}"},
+          {"name": "DYNAMO_TABLE_NAME_CONFIG_INGESTION", "value": "${data.aws_ssm_parameter.dynamodb_config_ingestion_tables_name.value}"}                
         ],
       "logConfiguration":{
       "logDriver":"awslogs",

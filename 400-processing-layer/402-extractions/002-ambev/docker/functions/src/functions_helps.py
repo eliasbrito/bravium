@@ -1,0 +1,371 @@
+# BIBLIOTECAS PADRÃƒO
+from datetime import datetime, timedelta
+import logging
+from typing import Any, Dict, List, Tuple
+
+# BIBLIOTECAS DE TERCEIROS
+import awswrangler as wr
+import boto3
+import pandas as pd
+import pytz
+
+# BIBLIOTECAS PRÃ“PRIAS
+#import functions_database as func_db
+
+
+# Basic logging configuration
+logger = logging.getLogger()
+logger.setLevel(logging.INFO)
+
+
+# def split_data_by_day(
+#     df: pd.DataFrame, column_updated: str
+# ) -> Dict[datetime.date, pd.DataFrame]:
+#     """
+#     Split a DataFrame into multiple DataFrames, each containing data for a single day.
+
+#     This function takes a DataFrame and groups its rows by unique dates based on a specified
+#     timestamp column, returning a dictionary where each key is a date, and each value is a
+#     DataFrame with rows from that date.
+
+#     Args:
+#         df (pd.DataFrame): The DataFrame to split, containing a datetime column.
+#         column_updated (str): The name of the column with datetime information used for grouping.
+
+#     Returns:
+#         Dict[datetime.date, pd.DataFrame]: A dictionary with dates as keys and DataFrames as values,
+#                                            each containing rows corresponding to a specific day.
+#     """
+#     df[column_updated] = pd.to_datetime(df[column_updated], format="ISO8601")
+#     grouped = df.groupby(df[column_updated].dt.date)
+#     return {date: group for date, group in grouped}
+
+
+# def s3_save_by_day(
+#     df: pd.DataFrame,
+#     column_updated: str,
+#     bucket_name: str,
+#     source: str,
+#     table_name: str,
+#     load_type: str,
+#     date: str = None,
+#     dtypes: dict = None,
+# ) -> List[str]:
+#     """
+#     Save a DataFrame to an S3 bucket in Parquet format, with the option to split data by day.
+
+#     This function saves data from a DataFrame to an S3 bucket, organizing the data into folders
+#     by date if specified. It supports full or incremental loads, where full loads can be divided
+#     by day based on a timestamp column, and incremental or full_period loads can be saved to a
+#     specific date directory.
+
+#     Args:
+#         df (pd.DataFrame): The DataFrame to save.
+#         column_updated (str): The column containing datetime values used for daily grouping.
+#         bucket_name (str): The name of the S3 bucket.
+#         source (str): Source identifier, used in the S3 path structure.
+#         table_name (str): Name of the table, used in the S3 path structure.
+#         load_type (str): Type of load.
+#         date (str, optional): Date string in 'YYYY-MM-DD' format, used when 'load_type' is "incremental" or "full_period". Defaults to None.
+#         dtypes (dict, optional): Dictionary specifying data types for DataFrame columns. Defaults to None.
+
+#     Raises:
+#         ValueError: If 'load_type' is not one of "full", "incremental", "full_period" or "full_load".
+
+#     Returns:
+#         List[str]: A list of S3 paths where the data was saved.
+
+#     Notes:
+#         - For "full" load with a specified 'column_updated', the data will be split by day based on 'column_updated'.
+#         - For "incremental" or "full_period" loads, data will be saved under a specific date path.
+#         - Logs the operation result, including information on data insertion by day or empty DataFrame.
+#     """
+#     if not df.empty:
+#         if load_type == "full" and column_updated:
+#             dfs_by_day = split_data_by_day(df, column_updated)
+#             response_path_all = []
+#             for date, daily_df in dfs_by_day.items():
+#                 path = f"s3://{bucket_name}/{source}/{table_name.replace(".", "_")}/{date.year}/{date.month:02}/{date.day:02}"
+#                 response_path = save_to_s3_parquet(
+#                     daily_df, path, source, table_name, dtypes=dtypes
+#                 )
+#                 response_path_all += response_path
+#                 logger.info(
+#                     "Data inserted into s3 for the table %s and for the day %s",
+#                     table_name,
+#                     date,
+#                 )
+#         elif (
+#             (load_type == "incremental")
+#             or (load_type == "full_period")
+#             or (load_type == "full_load")
+#         ):
+#             path = f"s3://{bucket_name}/{source}/{table_name.replace(".", "_")}/{date.replace("-", "/")}"
+#             response_path_all = save_to_s3_parquet(
+#                 df, path, source, table_name, dtypes=dtypes
+#             )
+#             logger.info(
+#                 "Data inserted into s3 for the table %s and for the day %s",
+#                 table_name,
+#                 date,
+#             )
+#         elif load_type == "full" and not column_updated:
+#             path = f"s3://{bucket_name}/{source}/{table_name.replace(".", "_")}"
+#             response_path_all = save_to_s3_parquet(
+#                 df, path, source, table_name, dtypes=dtypes
+#             )
+#             logger.info("Data inserted into s3 for the table %s", table_name)
+#         else:
+#             raise ValueError(
+#                 "The 'load_type' parameter must be either 'full', 'incremental', 'full_period' or 'full_load'."
+#             )
+#         return response_path_all
+#     else:
+#         logger.info(
+#             "Empty dataframe. There was no new data for the table %s",
+#             table_name,
+#         )
+#         return []
+
+
+# def save_to_s3_parquet(
+#     df: pd.DataFrame,
+#     path: str,
+#     source: str,
+#     table: str,
+#     index: bool = False,
+#     dataset: bool = True,
+#     mode: str = "overwrite",
+#     dtypes: dict = None,
+# ) -> list:
+#     """
+#     Save a Pandas DataFrame to an S3 bucket in Parquet format using AWS Data Wrangler.
+
+#     This function saves the DataFrame to the specified S3 path, with additional options for specifying
+#     the dataset format, index handling, writing mode, and custom data types. It logs the success or
+#     failure of the save operation with the source and table names for easy tracking.
+
+#     Args:
+#         df (pd.DataFrame): The DataFrame to save.
+#         path (str): S3 bucket path where the Parquet file will be saved.
+#         source (str): Identifier for the data source, used in logging.
+#         table (str): Identifier for the table, used in logging.
+#         index (bool, optional): Whether to write the DataFrame index to the file. Defaults to False.
+#         dataset (bool, optional): If True, writes the data in dataset format, allowing partitioned data.
+#                                   Defaults to True.
+#         mode (str, optional): Write mode, either "overwrite" or "append". Defaults to "overwrite".
+#         dtypes (dict, optional): Dictionary specifying data types for DataFrame columns. Defaults to None.
+
+#     Raises:
+#         Exception: If saving the data fails, raises an exception with a detailed error message.
+
+#     Returns:
+#         list: List of paths where the data was saved in S3.
+#     """
+#     try:
+#         response = wr.s3.to_parquet(
+#             df=df,
+#             path=path,
+#             index=index,
+#             dataset=dataset,
+#             mode=mode,
+#             dtype=dtypes,
+#         )
+#         logger.info(
+#             "Data saved to bucket successfully for source %s and table %s",
+#             source,
+#             table,
+#         )
+#         return response["paths"]
+#     except Exception as e:
+#         logger.info(
+#             "Error saving data to bucket for source %s and table %s. Error message: %s",
+#             source,
+#             table,
+#             str(e),
+#         )
+#         raise Exception(f"Erro ao salvar dados no S3 em {path}") from e
+
+
+def update_item_dynamodb_processed(
+    dynamo_table_name: str,
+    dynamodb_client: boto3.client,
+    table_name: str,
+    database: str,
+    last_extraction_date: str,
+    which_date: str,
+):
+    """
+    Updates the 'last_extraction_date' and 'last_execution_date' fields of an item in a DynamoDB table.
+
+    This function updates the specified fields in the DynamoDB table for an item identified by the
+    'database' and 'table_name' keys. It also sets the 'last_execution_date' to the current time in
+    the 'America/Sao_Paulo' timezone.
+
+    Args:
+        dynamo_table_name (str): The name of the DynamoDB table to update.
+        dynamodb_client (boto3.client): A boto3 client object for interacting with DynamoDB.
+        table_name (str): The name of the table in the database, used as part of the primary key.
+        database (str): The name of the database, used as part of the primary key.
+        last_extration_date (str): The new extraction date to set, formatted as a string (e.g., 'YYYY-MM-DD').
+
+    Raises:
+        Exception: If an error occurs while updating the item in DynamoDB, an exception is raised
+                  with the error details.
+    """
+    try:
+        print(f"  tabela dynamo {dynamo_table_name} ,   tabela no  dynamodb {table_name} , database {database}, last_date {last_extraction_date} which {which_date}")
+        response = dynamodb_client.get_item(
+            TableName=dynamo_table_name,
+            Key={"database": {"S": database}, "table_name": {"S": table_name}},
+            ProjectionExpression="last_extraction_date_insert, last_extraction_date_update",
+        )
+        if which_date == "I": 
+            current_last_extraction_date = (
+                    response["Item"].get("last_extraction_date_insert", {}).get("S")
+            
+            )
+        else:
+            current_last_extraction_date = (
+                    response["Item"].get("last_extraction_date_update", {}).get("S")
+            
+            )
+        print(f"current_last_extraction_date {current_last_extraction_date} last_extraction_date {last_extraction_date}")
+        if current_last_extraction_date <= last_extraction_date:
+            brazil_tz = pytz.timezone("America/Sao_Paulo")
+            last_execution_date = datetime.now(brazil_tz).strftime("%Y-%m-%d %H:%M:%S")
+            if which_date == "I":
+                update_expression = "SET last_extraction_date_insert = :last_extraction_date_insert, last_execution_date = :last_execution_date"
+                expression_attribute_values = {
+                    ":last_extraction_date_insert": {"S": str(last_extraction_date)},
+                    ":last_execution_date": {"S": str(last_execution_date)},
+                }
+            else:
+                update_expression = "SET last_extraction_date_update = :last_extraction_date_update, last_execution_date = :last_execution_date"
+                expression_attribute_values = {
+                    ":last_extraction_date_update": {"S": str(last_extraction_date)},
+                    ":last_execution_date": {"S": str(last_execution_date)},
+                }
+            dynamodb_client.update_item(
+                TableName=dynamo_table_name,
+                Key={"database": {"S": database}, "table_name": {"S": table_name}},
+                UpdateExpression=update_expression,
+                ExpressionAttributeValues=expression_attribute_values,
+            )
+            logger.info(
+                "Updated last extract date on DynamoDB table for source %s and table %s",
+                database,
+                table_name,
+            )
+        else:
+            logger.info(
+                "Data not updated on DynamoDB table %s because the date of the last insertion is greater.",
+                table_name,
+            )
+    except Exception as e:
+        logger.info(
+            "Error updating item in DynamoDB for database %s and table %s. Error message: %s",
+            database,
+            table_name,
+            str(e),
+        )
+        raise Exception(
+            f"Error updating item in DynamoDB table: {dynamo_table_name} for item with key {database} and {table_name} {e}"
+        ) from e
+
+
+# def assume_role_and_create_client(
+#     role_arn: str, session_name: str, client_service: str, region_name: str
+# ) -> boto3.client:
+#     """
+#     Assumes an AWS IAM role and creates a boto3 client for a specified service.
+
+#     This function uses the AWS Security Token Service (STS) to assume a role specified by
+#     the provided ARN ('role_arn'). It then retrieves temporary credentials and creates a
+#     boto3 client for the desired AWS service.
+
+#     Args:
+#         role_arn (str): The Amazon Resource Name (ARN) of the role to assume.
+#         session_name (str): An identifier for the assumed session.
+#         client_service (str): The AWS service for which the boto3 client is to be created
+#             (e.g., "cognito", "dynamodb").
+#         region_name (str): The AWS region for the client.
+
+#     Returns:
+#         boto3.client: A boto3 client configured with the temporary credentials obtained
+#             from assuming the role.
+#     """
+#     sts_client = boto3.client("sts", region_name=region_name)
+#     assumed_role = sts_client.assume_role(
+#         RoleArn=role_arn, RoleSessionName=session_name
+#     )
+#     credentials = assumed_role["Credentials"]
+#     client = boto3.client(
+#         client_service,
+#         aws_access_key_id=credentials["AccessKeyId"],
+#         aws_secret_access_key=credentials["SecretAccessKey"],
+#         aws_session_token=credentials["SessionToken"],
+#         region_name=region_name
+#     )
+#     return client
+
+
+# def process_dates(
+#     event: Dict[str, Any], con: boto3.client = None
+# ) -> Tuple[pd.DatetimeIndex, str]:
+#     """
+#     Processes dates based on the extraction type specified in the event.
+
+#     This function calculates a range of dates ('pd.DatetimeIndex') based on the information provided
+#     in the input event and the extraction type. It supports full period extractions, incremental extractions,
+#     and full loads for PostgreSQL databases.
+
+#     Args:
+#         event (Dict[str, Any]): Dictionary containing the event parameters.
+#         con (Optional[boto3.client], optional): Optional database connection.
+#             Required for PostgreSQL queries during full loads. Defaults to None.
+
+#     Returns:
+#         Tuple[pd.DatetimeIndex, str]:
+#             - 'dates' (pd.DatetimeIndex): Calculated date range.
+#             - 'date_end' (str): Calculated or extracted end date.
+#     Raises:
+#         ValueError: If input event does not match the accepted pattern for the extraction process.
+#     """
+#     date_start = event["date_start"]
+#     date_end = event["date_end"]
+#     extraction_type = event["extraction_type"]
+#     reference = event["reference"]
+#     if date_start != "" and date_end != "" and extraction_type == "full_period":
+#         date_start = datetime.strptime(date_start, "%Y-%m-%d")
+#         date_end = datetime.strptime(date_end, "%Y-%m-%d")
+#         dates = pd.date_range(start=date_start, end=date_end, freq="D")
+#     elif extraction_type == "incremental":
+#         # Date of last execution until D-1
+#         date_end = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
+#         last_extraction_date = event["last_extraction_date"]
+#         date_start = datetime.strptime(last_extraction_date, "%Y-%m-%d") + timedelta(
+#             days=1
+#         )
+#         if date_start == date_end:
+#             dates = pd.DatetimeIndex([])
+#         else:
+#             dates = pd.date_range(start=date_start, end=date_end, freq="D")
+#     # Process just for postegresql database
+#     elif extraction_type == "full_load" and reference == "postgresql":
+#         query_date = func_db.generate_query(
+#             event["table_name"], extraction_type, event["column_updated"]
+#         )
+#         df_date = func_db.connection_query_postgresql(con, query_date)
+#         date_end = str(df_date["max_timestamp"].iloc[0].date())
+#         date_start = str(df_date["min_timestamp"].iloc[0].date())
+#         dates = pd.date_range(start=date_start, end=date_end, freq="D")
+#     else:
+#         logger.info(
+#             "Input event does not match the accepted pattern for the extraction process. Event: %s",
+#             event,
+#         )
+#         raise ValueError(
+#             f"Input event does not match the accepted pattern for the extraction process. Event: {event}"
+#         )
+#     return dates, date_end

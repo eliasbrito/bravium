@@ -1,23 +1,32 @@
-import awswrangler as wr
-import boto3
-from botocore.exceptions import ClientError
-import pyodbc
-import pandas as pd
+# BIBLIOTECAS PADRÃO
+from datetime import date, datetime
 import json
-from datetime import date
 import uuid
 import os
-from datetime import datetime
 import pytz
+import logging
+
+# BIBLIOTECAS DE TERCEIROS
+import awswrangler as wr
+import pyodbc
+import pandas as pd
+import boto3
+from botocore.exceptions import ClientError
+
+# BIBLIOTECAS PRÓPRIAS
+import functions_helps as func_help
 
 secret_name = os.environ['SECRET_SQL_ID']
 region_name = os.environ['REGION']
 bucket = os.environ['INGESTION_BUCKET_NAME']
-parameter_dt_insert_name = os.environ['PARAMETER_DATE_INSERT']
-parameter_dt_update_name = os.environ['PARAMETER_DATE_UPDATE']
 brt = pytz.timezone('America/Sao_Paulo')
+DYNAMO_TABLE_NAME_CONFIG_INGESTION = os.environ["DYNAMO_TABLE_NAME_CONFIG_INGESTION"]
 
+# Basic logging configuration
+logger = logging.getLogger()
+logger.setLevel(logging.INFO)
 
+# Get secrets parameters values
 def get_secret():    
     
     session = boto3.session.Session()
@@ -35,28 +44,6 @@ def get_secret():
 
     secret = get_secret_value_response['SecretString']    
     return secret
-
-def put_parameter(parameter_name, parameter_value):
-    ssm = boto3.client('ssm', region_name=region_name)
-
-    response = ssm.put_parameter(
-        Name=parameter_name,
-        Value=parameter_value,
-        Type='String',
-        Overwrite=True 
-    )
-
-def get_parameter(parameter_name):
-
-    ssm = boto3.client('ssm', region_name=region_name)
-
-    response = ssm.get_parameter(
-        Name = parameter_name,
-        WithDecryption = False
-    )
-    
-    parameter_value = response['Parameter']['Value']
-    return parameter_value
 
 def query_inserted_rows(last_date_time, column_insert, table, dtini, dtfim):
     if (dtini is None or not dtini) and  (dtfim is None or not dtfim):
@@ -119,54 +106,95 @@ def query_updated_rows(last_date_time, column_update, table, dtini, dtfim):
     return query
 
 def lambda_handler(event, context):
-    
-    table_reference = event['owner'] + '.' + event['table_name']
+    # Load variables values from dynamo / step functions
+    database = event['database']
+    table = event['table_name']
+    owner = event['owner']
+    table_reference = owner + '.' + table
     columns = event["column_updated"]
     column_insert = columns[0]
     column_update = columns[1]
     dtini = event['date_start']
     dtfim = event['date_end']
+    last_date_time_insert = event['last_extraction_date_insert']
+    last_date_time_update = event['last_extraction_date_update'] 
 
-    print(f"tabela: {table_reference} - colum_insert: {column_insert}")
-    
-    
+    # get secrets
     secret = json.loads(get_secret())
     
     con_string = f"driver=ODBC Driver 18 for SQL Server; server={secret['host']},{secret['port']}; database={secret['dbname']}; uid={secret['username']};pwd={secret['password']};encrypt=no;TrustServerCertificate=yes;"
     
     con = pyodbc.connect(con_string)
     
-    # Pega o nome dos parâmetros no parameter store
-    last_date_time_insert = get_parameter(parameter_dt_insert_name)
-    last_date_time_update = get_parameter(parameter_dt_update_name)
-
-    query_inserted = query_inserted_rows(last_date_time_insert, event['coluna_insert'], event['tabela'],event['data_inicio'],event['data_fim'])
-    query_updated = query_updated_rows(last_date_time_update, event['coluna_update'], event['tabela'],event['data_inicio'],event['data_fim'])
+    query_inserted = query_inserted_rows(last_date_time_insert,column_insert, table_reference,dtini,dtfim)
+    print(f"query_insert: {query_inserted}")
+    query_updated = query_updated_rows(last_date_time_update, column_update, table_reference,dtini,dtfim)
+    print(f"query updated: {query_updated}")
 
     df_insert = wr.sqlserver.read_sql_query(sql = query_inserted, con = con)
     df_update = wr.sqlserver.read_sql_query(sql = query_updated, con = con)
 
+    print(df_update.head(50))
+
     df = pd.concat([df_insert, df_update], ignore_index=True)
-    #df = wr.sqlserver.read_sql_query(sql = query, con = con)
     
     con.close()
     
     path_s3 = f's3://{bucket}/Bravium/{table_reference}/{date.today().strftime("%Y/%m/%d")}/{uuid.uuid4()}.parquet'
     
+    dynamodb_client = boto3.client("dynamodb", region_name=region_name)
+  
     if (dtini is None or not dtini) and  (dtfim is None or not dtfim):
         if df_insert.empty:
             new_last_date_time = datetime.now(brt)
-            put_parameter(parameter_dt_insert_name, new_last_date_time.strftime('%Y-%m-%d %H:%M:%S'))
+            print(f"se dtini e dtfim vazios e df_insert vazio entao dt atualizacao: {new_last_date_time}")
+            # Updated DynamoDB table
+            func_help.update_item_dynamodb_processed(
+                DYNAMO_TABLE_NAME_CONFIG_INGESTION,
+                    dynamodb_client,
+                    table,
+                    database,
+                    new_last_date_time.strftime('%Y-%m-%d %H:%M:%S'),
+                    "I"
+                )
+            #put_parameter(parameter_dt_insert_name, new_last_date_time.strftime('%Y-%m-%d %H:%M:%S'))
         else:
-            new_last_date_time = df.iloc[0][column_insert]
-            put_parameter(parameter_dt_insert_name, new_last_date_time.strftime('%Y-%m-%d %H:%M:%S'))
+            new_last_date_time = df_insert.iloc[0][column_insert]
+            print(f"se dtini e dtfim vazios e df_insert NAO vazio entao dt atualizacao: {new_last_date_time}")
+            func_help.update_item_dynamodb_processed(
+                DYNAMO_TABLE_NAME_CONFIG_INGESTION,
+                    dynamodb_client,
+                    table,
+                    database,
+                    new_last_date_time.strftime('%Y-%m-%d %H:%M:%S'),
+                    "I"
+                )
+            #put_parameter(parameter_dt_insert_name, new_last_date_time.strftime('%Y-%m-%d %H:%M:%S'))
         
         if df_update.empty:
             new_last_date_time = datetime.now(brt)
-            put_parameter(parameter_dt_update_name, new_last_date_time.strftime('%Y-%m-%d %H:%M:%S'))
+            print(f"se dtini e dtfim vazios e df_update vazio entao dt atualizacao: {new_last_date_time}")
+            func_help.update_item_dynamodb_processed(
+                DYNAMO_TABLE_NAME_CONFIG_INGESTION,
+                    dynamodb_client,
+                    table,
+                    database,
+                    new_last_date_time.strftime('%Y-%m-%d %H:%M:%S'),
+                    "U"
+                )
+            #put_parameter(parameter_dt_update_name, new_last_date_time.strftime('%Y-%m-%d %H:%M:%S'))
         else:
-            new_last_date_time = df.iloc[0][column_update]
-            put_parameter(parameter_dt_update_name, new_last_date_time.strftime('%Y-%m-%d %H:%M:%S'))
+            new_last_date_time = df_update.iloc[0][column_update]
+            print(f"se dtini e dtfim vazios e df_update NAO vazio entao dt atualizacao: {new_last_date_time}")
+            func_help.update_item_dynamodb_processed(
+                DYNAMO_TABLE_NAME_CONFIG_INGESTION,
+                    dynamodb_client,
+                    table,
+                    database,
+                    new_last_date_time.strftime('%Y-%m-%d %H:%M:%S'),
+                    "U"
+                )            
+            #put_parameter(parameter_dt_update_name, new_last_date_time.strftime('%Y-%m-%d %H:%M:%S'))
     
     if df.empty:
         return None

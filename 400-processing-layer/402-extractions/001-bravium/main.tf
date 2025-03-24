@@ -22,7 +22,14 @@ data "aws_ssm_parameter" "ssm_param_raw_bucket_name"{
     name =  "/${module.workspace.environment}/${var.raw_bucket_prefix}-bucket/name"
 } 
 
-
+data "aws_ssm_parameter" "dynamodb_config_ingestion_tables_name" {
+  name            = "/${terraform.workspace}/dynamodb-config-ingestion-tables/name"
+  with_decryption = true
+}
+data "aws_ssm_parameter" "dynamodb_config_ingestion_tables_arn" {
+  name            = "/${terraform.workspace}/dynamodb-config-ingestion-tables/arn"
+  with_decryption = true
+}
 ######################################################################################################################
 # RESOURCE CONFIGURATION
 ######################################################################################################################
@@ -55,7 +62,7 @@ module "extraction_bravium_lambda_function" {
 
   source_path = [
     {
-      path             = "src/extraction_bravium.py"
+      path             = "src/"
       pip_requirements = false
     }
   ]
@@ -68,6 +75,7 @@ module "extraction_bravium_lambda_function" {
      SECRET_SQL_ID = "${var.secret_sql_id}"
      PARAMETER_DATE_INSERT = "${aws_ssm_parameter.extraction_bravium_lambda_function_parameter_date_insert_extraction.name}"
      PARAMETER_DATE_UPDATE = "${aws_ssm_parameter.extraction_bravium_lambda_function_parameter_date_update_extraction.name}"
+     DYNAMO_TABLE_NAME_CONFIG_INGESTION = "${data.aws_ssm_parameter.dynamodb_config_ingestion_tables_name.value}"
   }
   create_role = false
   layers = [aws_lambda_layer_version.aws_wrangler_layer.arn, aws_lambda_layer_version.aws_pyodbc_layer.arn]

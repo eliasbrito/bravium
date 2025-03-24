@@ -77,13 +77,32 @@ resource "aws_iam_policy" "iam_policy_extraction_bravium_lambda" {
 		},
 		{
 			"Effect": "Allow",
+			"Action": [						
+				"dynamodb:UpdateItem",
+        "dynamodb:GetItem"
+			],
+			"Resource": [
+				"${data.aws_ssm_parameter.dynamodb_config_ingestion_tables_arn.value}"
+			]
+		},
+		{
+			"Effect": "Allow",
 			"Action":  [
 				"secretsmanager:GetSecretValue"
       			],
 			"Resource": [
 				"*"
 			]
-		}
+		},
+    	{
+      		"Effect": "Allow",
+     		 "Action": [
+       		 "kms:Decrypt"
+      		],
+      			"Resource": [
+        		"arn:aws:kms:us-east-1:532931296774:key/54972102-2a0c-4705-bf17-e0fe88c2022f"
+      		]
+    	}
 	]
 }
 EOF

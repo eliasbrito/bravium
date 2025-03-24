@@ -7,19 +7,16 @@ locals {
   cleaned_enable_logging = var.cleaned_enable_logging  == "Enabled" ? "${data.aws_ssm_parameter.logging_bucket_name.value}" : ""
   curated_enable_logging = var.curated_enable_logging == "Enabled" ? "${data.aws_ssm_parameter.logging_bucket_name.value}" : "" # vai ser o que vai alimentar  redshift
   support_enable_logging = var.support_enable_logging  == "Enabled" ? "${data.aws_ssm_parameter.logging_bucket_name.value}" : ""
-  refined_enable_logging = var.refined_enable_logging  == "Enabled" ? "${data.aws_ssm_parameter.logging_bucket_name.value}" : "" #usado para redshift
-
+  
   raw_bucket_acl     = var.raw_bucket_acl       != null ? var.raw_bucket_acl : null
   cleaned_bucket_acl = var.cleaned_bucket_acl   != null ? var.cleaned_bucket_acl : null
   curated_bucket_acl = var.curated_bucket_acl  != null ? var.curated_bucket_acl : null
   support_bucket_acl = var.support_bucket_acl   != null ? var.support_bucket_acl : null
-  refined_bucket_acl = var.refined_bucket_acl   != null ? var.refined_bucket_acl : null #usado para redshift
-
+  
   raw_bucket_policy     = var.raw_bucket_policy_path       != null ? templatefile(var.raw_bucket_policy_path, {}) : null
   cleaned_bucket_policy = var.cleaned_bucket_policy_path   != null ? templatefile(var.cleaned_bucket_policy_path, {}) : null
   curated_bucket_policy = var.curated_bucket_policy_path  != null ? templatefile(var.curated_bucket_policy_path, {}) : null
   support_bucket_policy = var.support_bucket_policy_path   != null ? templatefile(var.support_bucket_policy_path, {}) : null
-  refined_bucket_policy = var.refined_bucket_policy_path   != null ? templatefile(var.refined_bucket_policy_path, {}) : null #usado para redshift
 }
 
 ######################################################################################################################
@@ -90,20 +87,6 @@ module "support_s3_bucket" {
   events_eventbridge = "${var.support_bucket_events_eventbridge}"
 }
 
-# REFINED BUCKET - Para Redshift
-module "refined_s3_bucket" {
-  source             = "../../modules/s3-buckets"
-
-  aws_region         = "${var.aws_region}"
-  account_id         = "${data.aws_caller_identity.current.account_id}"
-  bucket_prefix      = "${var.refined_bucket_prefix}"
-  enable_versioning  = "${var.refined_enable_versioning}"
-  enable_logging     = local.refined_enable_logging
-  bucket_acl         = local.refined_bucket_acl
-  bucket_policy      = local.refined_bucket_policy
-  events_eventbridge = "${var.refined_bucket_events_eventbridge}"
-}
-
 ######################################################################################################################
 # PARAMETER STORE OUTPUTS
 ######################################################################################################################
@@ -139,10 +122,3 @@ resource "aws_ssm_parameter" "ssm_param_support_bucket" {
   value     = element(local.export_attributes, count.index) == "arn" ? module.support_s3_bucket.bucket_arn : module.support_s3_bucket.bucket_id
 }
 
-# REFINED BUCKET - Para Redshift
-resource "aws_ssm_parameter" "ssm_param_refined_bucket" {
-  count     = length(local.export_attributes)
-  name      = "/${module.workspace.environment}/${var.refined_bucket_prefix}-bucket/${element(local.export_attributes, count.index)}"
-  type      = "String"
-  value     = element(local.export_attributes, count.index) == "arn" ? module.refined_s3_bucket.bucket_arn : module.refined_s3_bucket.bucket_id
-}

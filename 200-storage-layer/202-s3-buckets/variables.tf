@@ -33,12 +33,7 @@ variable "support_bucket_prefix" {
   type        = string
   default     = "support"
 }
-# bucket para redshift
-variable "refined_bucket_prefix" {
-  description = "Refined bucket name"
-  type        = string
-  default     = "refined"
-}
+
 
 ### VERSIONING
 variable "raw_enable_versioning" {
@@ -57,11 +52,6 @@ variable "curated_enable_versioning" {
   default     = "Enabled"
 }
 variable "support_enable_versioning" {
-  description = "Enable Versioning"
-  type        = string
-  default     = "Enabled"
-}
-variable "refined_enable_versioning" {
   description = "Enable Versioning"
   type        = string
   default     = "Enabled"
@@ -88,11 +78,7 @@ variable "support_enable_logging" {
   type        = string
   default     = "Enabled"
 }
-variable "refined_enable_logging" {
-  description = "Enable logging"
-  type        = string
-  default     = "Enabled"
-}
+
 
 ### ACL
 variable  "raw_bucket_acl" {
@@ -115,11 +101,7 @@ variable  "support_bucket_acl" {
   type        = string
   default     = "log-delivery-write"
 }
-variable  "refined_bucket_acl" {
-  description = "Valid values are private, public-read, public-read-write, aws-exec-read, authenticated-read, log-delivery-write and null to disable ACL"
-  type        = string
-  default     = "log-delivery-write"
-}
+
 
 ### BUCKET POLICY
 variable  "raw_bucket_policy_path" {
@@ -142,11 +124,6 @@ variable  "support_bucket_policy_path" {
   type        = string
   default     = null
 }
-variable  "refined_bucket_policy_path" {
-  description = "This variable should only be filled in if it is necessary to create a bucket policy"
-  type        = string
-  default     = null
-}
 
 ### EVENT EVENTBRIDGE
 variable "raw_bucket_events_eventbridge" {
@@ -165,11 +142,6 @@ variable "curated_bucket_events_eventbridge" {
   default     = false
 }
 variable "support_bucket_events_eventbridge" {
-  description = "This variable should only be filled in if it is necessary to create events to EventBridge"
-  type        = string
-  default     = false
-}
-variable "refined_bucket_events_eventbridge" {
   description = "This variable should only be filled in if it is necessary to create events to EventBridge"
   type        = string
   default     = false

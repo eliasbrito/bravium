@@ -13,6 +13,8 @@ import pandas as pd
 import awswrangler as wr
 from botocore.exceptions import ClientError
 
+DYNAMO_TABLE_NAME_CONFIG_INGESTION = os.environ["DYNAMO_TABLE_NAME_CONFIG_INGESTION"]
+
 
 # Configurando o logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -116,7 +118,7 @@ def write_data_to_s3(df, path, dtype, erro_path=None):
         )
 
 
-def full_load_extraction(connection_parameters, table_name, raw_bucket_name, source_name, dtype):
+def full_load_extraction(connection_parameters, table_name, raw_bucket_name, source_name):
     """Função dedicada a implementação da extração completa de dados históricos das tabelas do banco de dados
     mssql que são carregadas sempre na totalidade. Não há para essas tabelas campo de controle incremental.
 
@@ -149,7 +151,7 @@ def full_load_extraction(connection_parameters, table_name, raw_bucket_name, sou
             logger.info(f"Lendo {len(df)} linhas.")
             path = f"s3://{raw_bucket_name}/{source_name}/{table_name}/{date.today().strftime('%Y/%m/%d')}/{uuid.uuid4()}.parquet"
             erro_path = f"s3://{raw_bucket_name}/{source_name}/{table_name}/erro/{date.today().strftime('%Y/%m/%d')}/{uuid.uuid4()}.parquette"
-            write_data_to_s3(df, path, dtype, erro_path)
+            wr.s3.to_parquet(df = df, path = path, index = False)
 
         con.close()
         logger.info(f"Dados da tabela {table_name} lidos ")
@@ -337,23 +339,41 @@ def create_dtype_from_mssql(connection_parameters, table_name):
     return dtype
 
 def main():
+    # Load variables values from dynamo / step functions
+    # database = event['database']
+    # table = event['table_name']
+    # owner = event['owner']
+    # table_reference = owner + '.' + table
+    # columns = event["column_updated"]
+    # column_insert = columns[0]
+    # #column_update = columns[1]
 
+    # last_date_time_insert = event['last_extraction_date_insert']
+    # last_date_time_update = event['last_extraction_date_update'] 
+    
     try:
-        #step_functions = boto3.client('stepfunctions')
+        step_functions = boto3.client('stepfunctions')
+        print(step_functions)
+        teste = os.environ.get('INPUT')
+        print(f"nosso teste {teste}")
 
-        #input_step = json.loads(os.environ.get('INPUT'))
-      #  task_token = os.environ.get('TASK_TOKEN_ENV_VARIABLE')
+        input_step = json.loads(os.environ.get('INPUT'))
+  
+        #task_token = os.environ.get('TASK_TOKEN_ENV_VARIABLE')
         region = os.environ['REGION']
         secret_name = os.environ['SECRET_NAME']
         raw_bucket_name = os.environ['RAW_BUCKET_NAME']
         source_name = os.environ['SOURCE_NAME'].upper()
-        dtini = ""
-        dtfim = ""
+
+
         
-        table_name = "selfservice.FatoPDVMes" # input_step['table_info']['name']
+        table_name = input_step['owner'] + "." + input_step['table_name'] #"selfservice.FatoPDVMes" # input_step['table_info']['name']
         input_extract_date = pd.to_datetime(datetime.now()) #"2025-03-18" #input_step['extract_date']
-        column = "insert_date" #input_step['table_info']['update_column_name']
-        full_load = "" # input_step['full_load']
+        column = input_step['column_updated'][0] # "insert_date" #input_step['table_info']['update_column_name']
+        dtini = input_step['date_start']
+        dtfim = input_step['date_end']
+        extraction_type = input_step['extraction_type']
+        #full_load = "" # input_step['full_load']
 
         # if type(full_load) != bool:
         #     if full_load == "true" or full_load == "True":
@@ -386,15 +406,17 @@ def main():
 
         # # Carga incremental pois existe uma coluna de data que consegue informar os registros que sofreram alterações no banco
         #elif column != '':
-        print("chegou no if do extract_date")
+
         if not input_extract_date:
             input_extract_date = datetime.now() 
 
         print(f"=================== {input_extract_date} ===================")
         print(f"=================== {type(input_extract_date)} ===================")
         #result = incremental_extraction(input_extract_date, connection_parameters, table_name, column, raw_bucket_name, source_name, dtype, dtini, dtfim)
-        result = incremental_extraction(input_extract_date, connection_parameters, table_name, column, raw_bucket_name, source_name, dtini, dtfim)
-
+        if extraction_type == "incremental":
+            result = incremental_extraction(input_extract_date, connection_parameters, table_name, column, raw_bucket_name, source_name, dtini, dtfim)
+        else:
+            result = full_load_extraction(connection_parameters,table_name,raw_bucket_name,source_name)
         # # Carga completa pois ou a tabela é muito pequena ou não possui coluna de data para extração incremental
         # else:
         #     result = full_load_without_date_extraction(connection_parameters, table_name, raw_bucket_name, source_name, owner_name, context_name, dtype)
@@ -404,7 +426,7 @@ def main():
             "message": f"Extração completa da tabela: {table_name}" #{table_name}
         }
 
-        # # Retorna o resultado de sucesso para o stepfunctions
+        # Retorna o resultado de sucesso para o stepfunctions
         # step_functions.send_task_success(
         #     taskToken = task_token,
         #     output =json.dumps(result)
