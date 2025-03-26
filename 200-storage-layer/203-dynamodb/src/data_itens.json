@@ -8,9 +8,12 @@
                 "date_start": {"S": ""},
                 "date_end": {"S": ""},
                 "table_name": {"S": "tbItemOrder"},
+                "pk": {"L": [{ "S" : "idItemOrder" }]},
                 "extraction_type": {"S": "incremental"},
                 "column_updated": {"L": [{ "S" : "itoStartDate" }, { "S" : "LastUpdateDate" }]},
                 "process_service": {"S": "lambda"},
+                "extraction_period": {"S": "00:30"},
+                "force_run": {"S": "N"},
                 "last_extraction_date_insert": {"S": "2025-03-20 00:00:00"},
                 "last_extraction_date_update": {"S": "2025-03-20 00:00:00"},
                 "last_execution_date": {"S": "2025-03-20 00:00:00"}
@@ -26,9 +29,12 @@
                 "date_start": {"S": ""},
                 "date_end": {"S": ""},
                 "table_name": {"S": "tbOrder"},
+                "pk": {"L": [{ "S" : "idOrder" }, { "S" : "idCampaign"}]},
                 "extraction_type": {"S": "incremental"},
                 "column_updated": {"L": [{ "S" : "ordStartDate" }, { "S" : "LastUpdateDate" }]},
                 "process_service": {"S": "lambda"},
+                "extraction_period": {"S": "00:30"},
+                "force_run": {"S": "N"},
                 "last_extraction_date_insert": {"S": "2025-03-20 00:00:00"},
                 "last_extraction_date_update": {"S": "2025-03-20 00:00:00"},
                 "last_execution_date": {"S": "2025-03-20 00:00:00"}
@@ -44,9 +50,12 @@
                 "date_start": {"S": ""},
                 "date_end": {"S": ""},
                 "table_name": {"S": "tbShipmentOrder"},
+                "pk": {"L": [{ "S" : "Id" }]},
                 "extraction_type": {"S": "incremental"},
                 "column_updated": {"L": [{ "S" : "startDate" }, { "S" : "LastUpdateDate" }]},
                 "process_service": {"S": "lambda"},
+                "extraction_period": {"S": "00:30"},
+                "force_run": {"S": "N"},
                 "last_extraction_date_insert": {"S": "2025-03-20 00:00:00"},
                 "last_extraction_date_update": {"S": "2025-03-20 00:00:00"},
                 "last_execution_date": {"S": "2025-03-20 00:00:00"}
@@ -62,9 +71,12 @@
                 "date_start": {"S": ""},
                 "date_end": {"S": ""},
                 "table_name": {"S": "tbShipmentItem"},
+                "pk": {"L": [{ "S" : "Id" }]},
                 "extraction_type": {"S": "incremental"},
                 "column_updated": {"L": [{ "S" : "created_at" }, { "S" : "LastUpdateDate" }]},
                 "process_service": {"S": "lambda"},
+                "extraction_period": {"S": "00:30"},
+                "force_run": {"S": "N"},
                 "last_extraction_date_insert": {"S": "2025-03-20 00:00:00"},
                 "last_extraction_date_update": {"S": "2025-03-20 00:00:00"},
                 "last_execution_date": {"S": "2025-03-20 00:00:00"}
@@ -80,9 +92,12 @@
                 "date_start": {"S": ""},
                 "date_end": {"S": ""},
                 "table_name": {"S": "tbParticipant"},
+                "pk": {"L": [{ "S" : "idParticipant" }]},
                 "extraction_type": {"S": "incremental"},
                 "column_updated": {"L": [{ "S" : "parDtEntrance" }, { "S" : "LastUpdateDate" }]},
                 "process_service": {"S": "lambda"},
+                "extraction_period": {"S": "01:00"},
+                "force_run": {"S": "N"},
                 "last_extraction_date_insert": {"S": "2025-03-20 00:00:00"},
                 "last_extraction_date_update": {"S": "2025-03-20 00:00:00"},
                 "last_execution_date": {"S": "2025-03-20 00:00:00"}
@@ -98,9 +113,12 @@
                 "date_start": {"S": ""},
                 "date_end": {"S": ""},
                 "table_name": {"S": "tbOrderStatus"},
+                "pk": {"L": [{ "S" : "idOrderStatus" }]},
                 "extraction_type": {"S": "incremental"},
                 "column_updated": {"L": [{ "S" : "orsDate" }, { "S" : "dtTracking" }]},
                 "process_service": {"S": "lambda"},
+                "extraction_period": {"S": "01:00"},
+                "force_run": {"S": "N"},
                 "last_extraction_date_insert": {"S": "2025-03-20 00:00:00"},
                 "last_extraction_date_update": {"S": "2025-03-20 00:00:00"},
                 "last_execution_date": {"S": "2025-03-20 00:00:00"}
@@ -116,9 +134,75 @@
                 "date_start": {"S": ""},
                 "date_end": {"S": ""},
                 "table_name": {"S": "FatoPDVMes"},
+                "pk": {"L": []},
                 "extraction_type": {"S": "incremental"},
                 "column_updated": {"L": [{ "S" : "insert_date" }]},
                 "process_service": {"S": "ecs"},
+                "extraction_period": {"S": "24:00"},
+                "force_run": {"S": "N"},
+                "last_extraction_date_insert": {"S": "2025-03-20 00:00:00"},
+                "last_extraction_date_update": {"S": "2025-03-20 00:00:00"},
+                "last_execution_date": {"S": "2025-03-20 00:00:00"}
+            }
+        }
+    },
+    {
+        "PutRequest": {
+            "Item": {
+                "reference": {"S": "mssql"},
+                "database": {"S": "ambev"},
+                "owner": {"S": "selfservice"},
+                "date_start": {"S": ""},
+                "date_end": {"S": ""},
+                "table_name": {"S": "dimpdv"},
+                "pk": {"L": []},
+                "extraction_type": {"S": "full"},
+                "column_updated": {"L": []},
+                "process_service": {"S": "ecs"},
+                "extraction_period": {"S": "24:00"},
+                "force_run": {"S": "N"},
+                "last_extraction_date_insert": {"S": "2025-03-20 00:00:00"},
+                "last_extraction_date_update": {"S": "2025-03-20 00:00:00"},
+                "last_execution_date": {"S": "2025-03-20 00:00:00"}
+            }
+        }
+    },
+    {
+        "PutRequest": {
+            "Item": {
+                "reference": {"S": "mssql"},
+                "database": {"S": "ambev"},
+                "owner": {"S": "sellout_cube"},
+                "date_start": {"S": ""},
+                "date_end": {"S": ""},
+                "table_name": {"S": "dpdv_unificada"},
+                "pk": {"L": []},
+                "extraction_type": {"S": "full"},
+                "column_updated": {"L": []},
+                "process_service": {"S": "ecs"},
+                "extraction_period": {"S": "24:00"},
+                "force_run": {"S": "N"},
+                "last_extraction_date_insert": {"S": "2025-03-20 00:00:00"},
+                "last_extraction_date_update": {"S": "2025-03-20 00:00:00"},
+                "last_execution_date": {"S": "2025-03-20 00:00:00"}
+            }
+        }
+    },
+    {
+        "PutRequest": {
+            "Item": {
+                "reference": {"S": "mssql"},
+                "database": {"S": "ambev"},
+                "owner": {"S": "prx"},
+                "date_start": {"S": ""},
+                "date_end": {"S": ""},
+                "table_name": {"S": "ft_promax_nota_fiscal"},
+                "pk": {"L": []},
+                "extraction_type": {"S": "incremental"},
+                "column_updated": {"L": [{ "S" : "data_captura" }]},
+                "process_service": {"S": "ecs"},
+                "extraction_period": {"S": "24:00"},
+                "force_run": {"S": "N"},
                 "last_extraction_date_insert": {"S": "2025-03-20 00:00:00"},
                 "last_extraction_date_update": {"S": "2025-03-20 00:00:00"},
                 "last_execution_date": {"S": "2025-03-20 00:00:00"}

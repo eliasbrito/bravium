@@ -3,8 +3,13 @@
 ######################################################################################################################
 
 ############### ECR ###############
+#source_name = ambev
+#owner = web
+#context = db
+# ecr_db_extraction_repository_name =  ecs-extraction
+# ecs_cluster_name = ecs-extraction
 resource "aws_ecr_repository" "aws_ecr_db_extraction_repository" {
-  name = "${var.source_name}-${var.owner_name}-${var.context_name}-${var.ecr_db_extraction_repository_name}-fargate-${module.workspace.environment}"
+  name = "${module.workspace.organization}-${var.source_name}-${var.ecr_db_extraction_repository_name}-fargate-${module.workspace.environment}"
 
   image_scanning_configuration {
     scan_on_push = true
@@ -36,7 +41,7 @@ resource "null_resource" "build_ecr_db_extraction_image" {
 
 ############### PARAMETER STORE OUTPUTS ###############
 resource "aws_ssm_parameter" "aws_ecr_db_extraction_repository" {
-  name  = "/${module.workspace.environment}/${var.source_name}/${var.owner_name}/${var.context_name}/${var.ecr_db_extraction_repository_name}/repository-url"
+  name  = "/${module.workspace.environment}/${var.source_name}/${var.ecr_db_extraction_repository_name}/repository-url"
   value = aws_ecr_repository.aws_ecr_db_extraction_repository.repository_url
   type  = "String"
 }

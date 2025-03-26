@@ -24,6 +24,13 @@ data "aws_caller_identity" "current" {}
 ######################################################################################################################
 # RESOURCE CONFIGURATION
 ######################################################################################################################
+# Esta layer está aqui para podermos usar a pytz
+resource "aws_lambda_layer_version" "aws_wrangler_layer" {
+  filename   = "src/lambda-layer/awswrangler-layer-3.7.2-py3.11-arm64.zip"
+  layer_name = "${module.workspace.organization}-${module.workspace.environment}-wrangler-layer"
+  compatible_architectures = ["arm64"]
+  compatible_runtimes = ["python3.11"]
+}
 # INGESTION EVENT LAMBDA
 module "ingestion_event_lambda_function" {
   source  = "terraform-aws-modules/lambda/aws"
@@ -45,7 +52,9 @@ module "ingestion_event_lambda_function" {
     }
   ]
 
-    layers = []
+    layers = [aws_lambda_layer_version.aws_wrangler_layer.arn]
+
+    depends_on = [aws_lambda_layer_version.aws_wrangler_layer]
   
   environment_variables = {
     REGION                             = "${var.aws_region}"

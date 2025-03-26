@@ -28,7 +28,18 @@ resource "aws_iam_policy" "ecs_task_policy" {
 			"Resource": [
 				"arn:aws:secretsmanager:${var.aws_region}:${data.aws_caller_identity.current.account_id}:secret:${var.secrets_cred_name}-*"
 			]
-		}
+		},
+		{
+            "Action": [
+                "states:SendTaskSuccess",
+                "states:SendTaskFailure",
+                "states:DescribeStateMachine",
+                "states:ListStateMachines",
+                "states:StartExecution"
+            ],
+            "Effect": "Allow",
+            "Resource": "arn:aws:states:us-east-1:532931296774:stateMachine:meu_teste_bravium-dl"
+        }
 	]
 }
 EOF

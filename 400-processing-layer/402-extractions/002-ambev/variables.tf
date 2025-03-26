@@ -12,14 +12,19 @@ variable "source_name" {
   default = "ambev"
 }
 
-variable "owner_name" {
-  type    = string
-  default = "web"
-}
+# variable "owner_name" {
+#   type    = string
+#   default = "web"
+# }
 
-variable "context_name" {
+# variable "context_name" {
+#   type    = string
+#   default = "db"
+# }
+
+variable "chunk_size" {
   type    = string
-  default = "db"
+  default = "60000" #testar em meio milhão
 }
 
 # DB EXTRACTION REPOSITORY
