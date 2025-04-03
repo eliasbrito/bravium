@@ -1,0 +1,43 @@
+{
+    "extract_date": "2013-04-10",
+    "skip_silver_processing": "false",
+    "skip_extraction": "false",
+    "full_load": "false",
+    "ecs_items": [
+      { "name": "vehicle_part_composition_pieces", "update_column_name": "updated_at", "partition_column_name": ""},
+      { "name": "vehicle_part_compositions", "update_column_name": "updated_at", "partition_column_name": ""},
+      { "name": "vehicle_pieces", "update_column_name": "updated_at", "partition_column_name": ""},
+      { "name": "budgetings", "update_column_name": "updated_at", "partition_column_name": ""},
+      { "name": "budget_version_caches", "update_column_name": "updated_at", "partition_column_name": ""},
+      { "name": "order_items", "update_column_name": "updated_at", "partition_column_name": ""},
+      { "name": "budget_version_items", "update_column_name": "updated_at", "partition_column_name": ""},
+      { "name": "budget_versions", "update_column_name": "updated_at", "partition_column_name": ""},
+      { "name": "budgets", "update_column_name": "updated_at", "partition_column_name": ""},
+      { "name": "license_plates", "update_column_name": "updated_at", "partition_column_name": ""},
+      { "name": "budget_sets", "update_column_name": "updated_at", "partition_column_name": ""},
+      { "name": "clients", "update_column_name": "updated_at", "partition_column_name": ""},
+      { "name": "budget_invoices", "update_column_name": "updated_at", "partition_column_name": ""}
+    ],      
+    "lambda_items": [
+      { "name": "vehicle_parts", "update_column_name": "" },
+      { "name": "vehicle_compositions", "update_column_name": "" },
+      { "name": "fipe_codes", "update_column_name": "" },
+      { "name": "vehicle_part_category_types", "update_column_name": "" },
+      { "name": "vehicle_part_categories", "update_column_name": "" },
+      { "name": "vehicle_models", "update_column_name": "" },
+      { "name": "vehicles", "update_column_name": "" },
+      { "name": "vehicle_engines", "update_column_name": "" },
+      { "name": "vehicle_brand_vehicle_types", "update_column_name": "" },
+      { "name": "vehicle_brands", "update_column_name": "" },
+      { "name": "vehicle_part_regions", "update_column_name": "" },
+      { "name": "vehicle_types", "update_column_name": "" },
+      { "name": "vehicle_model_years", "update_column_name": "" },
+      { "name": "addresses", "update_column_name": "" },
+      { "name": "budget_invoice_items", "update_column_name": "" },
+      { "name": "accounts", "update_column_name": "" },
+      { "name": "cities", "update_column_name": "" },
+      { "name": "insurer_panel_states", "update_column_name": "" },
+      { "name": "vehicle_part_brands", "update_column_name": "" }
+    ]
+  }
+  

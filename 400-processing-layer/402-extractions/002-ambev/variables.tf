@@ -12,6 +12,13 @@ variable "source_name" {
   default = "ambev"
 }
 
+variable "security_group_sql_conn" {
+  description = "ID do security group que possui as regras para conectar ao banco da Bravium"
+  type    = string
+}
+
+
+
 # variable "owner_name" {
 #   type    = string
 #   default = "web"

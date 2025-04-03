@@ -26,43 +26,11 @@ resource "aws_iam_policy" "iam_policy_for_step_function" {
       {
         "Effect" : "Allow",
         "Action" : [
-          "sns:Publish"
-        ],
-        "Resource" : [
-          "${data.aws_ssm_parameter.stepfunction_error_catch_topic.value}"
-        ]
-      },
-      {
-        "Effect" : "Allow",
-        "Action" : [          
-          "glue:StartJobRun",
-          "glue:GetJobRun",
-          "glue:GetJobRuns",
-          "glue:BatchStopJobRun"
-        ],
-        "Resource" : [
-          "${data.aws_ssm_parameter.raw_to_cleaned_job_arn.value}",
-          "${data.aws_ssm_parameter.cleaned_to_curated_job_arn.value}"    
-        ]
-      },
-      {
-        "Effect" : "Allow",
-        "Action" : [          
-          "glue:StartCrawler",
-          "glue:GetCrawler"
-        ],
-        "Resource" : [
-          "${data.aws_ssm_parameter.cleaned_crawler_arn.value}",
-          "${data.aws_ssm_parameter.curated_crawler_arn.value}"
-        ]
-      },
-      {
-        "Effect" : "Allow",
-        "Action" : [
           "lambda:InvokeFunction"
         ],
         "Resource" : [
-          "${data.aws_ssm_parameter.ingestion_lambda_function.value}:$LATEST"
+          "${data.aws_ssm_parameter.ingestion_event_lambda_function.value}:$LATEST",
+          "${data.aws_ssm_parameter.extraction_bravium_lambda_function.value}:$LATEST"
         ]
       },
       {
@@ -126,7 +94,26 @@ resource "aws_iam_policy" "iam_policy_for_task_to_step" {
           "states:SendTaskSuccess"
         ],
         Resource = "${aws_sfn_state_machine.state_machine.arn}"
-      }
+      },
+      {
+            "Action": [
+                "lambda:InvokeFunction"
+            ],
+            "Effect": "Allow",
+            "Resource": [
+                "arn:aws:lambda:us-east-1:532931296774:function:bravium-dl-ingestion-event-dev:$LATEST",
+                "arn:aws:lambda:us-east-1:532931296774:function:bravium-dl-extraction-bravium-dev:$LATEST"
+            ]
+        },
+        {
+            "Effect": "Allow",
+            "Action": [
+                "lambda:InvokeFunction"
+            ],
+            "Resource": [
+                "arn:aws:lambda:us-east-1:532931296774:function:bravium-dl-ingestion-event-dev:*"
+            ]
+        },
     ]
   })
 }

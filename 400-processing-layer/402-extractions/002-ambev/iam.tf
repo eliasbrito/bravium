@@ -26,7 +26,7 @@ resource "aws_iam_policy" "ecs_task_policy" {
 				"secretsmanager:GetSecretValue"
       		],
 			"Resource": [
-				"arn:aws:secretsmanager:${var.aws_region}:${data.aws_caller_identity.current.account_id}:secret:${var.secrets_cred_name}-*"
+				"arn:aws:secretsmanager:${var.aws_region}:${data.aws_caller_identity.current.account_id}:secret:*"
 			]
 		},
 		{
@@ -38,7 +38,14 @@ resource "aws_iam_policy" "ecs_task_policy" {
                 "states:StartExecution"
             ],
             "Effect": "Allow",
-            "Resource": "arn:aws:states:us-east-1:532931296774:stateMachine:meu_teste_bravium-dl"
+            "Resource": "arn:aws:states:us-east-1:532931296774:*"
+        },
+        {
+            "Action": [
+                "dynamodb:*"
+            ],
+            "Effect": "Allow",
+            "Resource": "arn:aws:dynamodb:us-east-1:532931296774:table/bravium-dl-config-ingestion-tables-dev"
         }
 	]
 }

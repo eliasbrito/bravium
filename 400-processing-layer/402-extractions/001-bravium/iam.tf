@@ -66,17 +66,6 @@ resource "aws_iam_policy" "iam_policy_extraction_bravium_lambda" {
 		},
 		{
 			"Effect": "Allow",
-			"Action":  [
-				"ssm:GetParameter",
-				"ssm:PutParameter"
-      			],
-			"Resource": [
-				"${aws_ssm_parameter.extraction_bravium_lambda_function_parameter_date_insert_extraction.arn}",
-                "${aws_ssm_parameter.extraction_bravium_lambda_function_parameter_date_update_extraction.arn}"
-			]
-		},
-		{
-			"Effect": "Allow",
 			"Action": [						
 				"dynamodb:UpdateItem",
         "dynamodb:GetItem"
@@ -95,14 +84,17 @@ resource "aws_iam_policy" "iam_policy_extraction_bravium_lambda" {
 			]
 		},
     	{
-      		"Effect": "Allow",
-     		 "Action": [
-       		 "kms:Decrypt"
-      		],
-      			"Resource": [
-        		"arn:aws:kms:us-east-1:532931296774:key/54972102-2a0c-4705-bf17-e0fe88c2022f"
-      		]
-    	}
+            "Action": [
+                "kms:ReEncrypt*",
+                "kms:GenerateDataKey*",
+                "kms:Encrypt",
+                "kms:DescribeKey",
+                "kms:Decrypt"
+            ],
+            "Effect": "Allow",
+            "Resource": "arn:aws:kms:us-east-1:532931296774:key/ec840a42-08a2-4cc1-af37-a53de9e09027",
+            "Sid": ""
+        }
 	]
 }
 EOF

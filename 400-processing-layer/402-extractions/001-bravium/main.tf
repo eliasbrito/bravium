@@ -72,9 +72,6 @@ module "extraction_bravium_lambda_function" {
   environment_variables = {
      REGION  = "${var.aws_region}"
      INGESTION_BUCKET_NAME   = "${data.aws_ssm_parameter.ssm_param_raw_bucket_name.value}"    
-     SECRET_SQL_ID = "${var.secret_sql_id}"
-     PARAMETER_DATE_INSERT = "${aws_ssm_parameter.extraction_bravium_lambda_function_parameter_date_insert_extraction.name}"
-     PARAMETER_DATE_UPDATE = "${aws_ssm_parameter.extraction_bravium_lambda_function_parameter_date_update_extraction.name}"
      DYNAMO_TABLE_NAME_CONFIG_INGESTION = "${data.aws_ssm_parameter.dynamodb_config_ingestion_tables_name.value}"
   }
   create_role = false
@@ -85,21 +82,18 @@ module "extraction_bravium_lambda_function" {
 
 
 
+
+######################################################################################################################
+# PARAMETER STORE OUTPUTS
+######################################################################################################################
+resource "aws_ssm_parameter" "extraction_bravium_lambda_function_parameter_arn" {
+  name      = "/${module.workspace.environment}/lambda-function-extraction-bravium/arn"
+  type      = "String"
+  value     = module.extraction_bravium_lambda_function.lambda_function_arn
+}
+
 resource "aws_ssm_parameter" "aws_wrangler_layer_parameter_arn" {
   name      = "/${module.workspace.environment}/aws-wrangler-layer/arn"
   type      = "String"
   value     = aws_lambda_layer_version.aws_wrangler_layer.arn
-}
-
-
-
-resource "aws_ssm_parameter" "extraction_bravium_lambda_function_parameter_date_insert_extraction" {
-  name      = "/${module.workspace.environment}/extraction-bravium-lambda-function/date-insert-extraction"
-  type      = "String"
-  value     = "2025-03-10 00:00:00"
-}
-resource "aws_ssm_parameter" "extraction_bravium_lambda_function_parameter_date_update_extraction" {
-  name      = "/${module.workspace.environment}/extraction-bravium-lambda-function/date-update-extraction"
-  type      = "String"
-  value     = "2025-03-10 00:00:00"
 }

@@ -14,9 +14,10 @@
                 "process_service": {"S": "lambda"},
                 "extraction_period": {"S": "00:30"},
                 "force_run": {"S": "N"},
-                "last_extraction_date_insert": {"S": "2025-03-20 00:00:00"},
-                "last_extraction_date_update": {"S": "2025-03-20 00:00:00"},
-                "last_execution_date": {"S": "2025-03-20 00:00:00"}
+                "last_extraction_date": {"S": "2025-03-20 00:00:00"},
+                "last_execution_date": {"S": "2025-03-20 00:00:00"},
+                "chunk_size": {"S": "1000000"},
+                "secrets_value_name": {"S": "ecore_dbprw"}
             }
         }
     },
@@ -35,9 +36,10 @@
                 "process_service": {"S": "lambda"},
                 "extraction_period": {"S": "00:30"},
                 "force_run": {"S": "N"},
-                "last_extraction_date_insert": {"S": "2025-03-20 00:00:00"},
-                "last_extraction_date_update": {"S": "2025-03-20 00:00:00"},
-                "last_execution_date": {"S": "2025-03-20 00:00:00"}
+                "last_extraction_date": {"S": "2025-03-20 00:00:00"},
+                "last_execution_date": {"S": "2025-03-20 00:00:00"},
+                "chunk_size": {"S": "1000000"},
+                "secrets_value_name": {"S": "ecore_dbprw"}
             }
         }
     },
@@ -56,9 +58,10 @@
                 "process_service": {"S": "lambda"},
                 "extraction_period": {"S": "00:30"},
                 "force_run": {"S": "N"},
-                "last_extraction_date_insert": {"S": "2025-03-20 00:00:00"},
-                "last_extraction_date_update": {"S": "2025-03-20 00:00:00"},
-                "last_execution_date": {"S": "2025-03-20 00:00:00"}
+                "last_extraction_date": {"S": "2025-03-20 00:00:00"},
+                "last_execution_date": {"S": "2025-03-20 00:00:00"},
+                "chunk_size": {"S": "1000000"},
+                "secrets_value_name": {"S": "ecore_dbprw"}
             }
         }
     },
@@ -77,9 +80,10 @@
                 "process_service": {"S": "lambda"},
                 "extraction_period": {"S": "00:30"},
                 "force_run": {"S": "N"},
-                "last_extraction_date_insert": {"S": "2025-03-20 00:00:00"},
-                "last_extraction_date_update": {"S": "2025-03-20 00:00:00"},
-                "last_execution_date": {"S": "2025-03-20 00:00:00"}
+                "last_extraction_date": {"S": "2025-03-20 00:00:00"},
+                "last_execution_date": {"S": "2025-03-20 00:00:00"},
+                "chunk_size": {"S": "1000000"},
+                "secrets_value_name": {"S": "ecore_dbprw"}
             }
         }
     },
@@ -98,9 +102,10 @@
                 "process_service": {"S": "lambda"},
                 "extraction_period": {"S": "01:00"},
                 "force_run": {"S": "N"},
-                "last_extraction_date_insert": {"S": "2025-03-20 00:00:00"},
-                "last_extraction_date_update": {"S": "2025-03-20 00:00:00"},
-                "last_execution_date": {"S": "2025-03-20 00:00:00"}
+                "last_extraction_date": {"S": "2025-03-20 00:00:00"},
+                "last_execution_date": {"S": "2025-03-20 00:00:00"},
+                "chunk_size": {"S": "1000000"},
+                "secrets_value_name": {"S": "ecore_dbprw"}
             }
         }
     },
@@ -119,9 +124,10 @@
                 "process_service": {"S": "lambda"},
                 "extraction_period": {"S": "01:00"},
                 "force_run": {"S": "N"},
-                "last_extraction_date_insert": {"S": "2025-03-20 00:00:00"},
-                "last_extraction_date_update": {"S": "2025-03-20 00:00:00"},
-                "last_execution_date": {"S": "2025-03-20 00:00:00"}
+                "last_extraction_date": {"S": "2025-03-20 00:00:00"},
+                "last_execution_date": {"S": "2025-03-20 00:00:00"},
+                "chunk_size": {"S": "1000000"},
+                "secrets_value_name": {"S": "ecore_dbprw"}
             }
         }
     },
@@ -140,9 +146,10 @@
                 "process_service": {"S": "ecs"},
                 "extraction_period": {"S": "24:00"},
                 "force_run": {"S": "N"},
-                "last_extraction_date_insert": {"S": "2025-03-20 00:00:00"},
-                "last_extraction_date_update": {"S": "2025-03-20 00:00:00"},
-                "last_execution_date": {"S": "2025-03-20 00:00:00"}
+                "last_extraction_date": {"S": "2025-03-20 00:00:00"},
+                "last_execution_date": {"S": "2025-03-20 00:00:00"},
+                "chunk_size": {"S": "1000000"},
+                "secrets_value_name": {"S": "ambev/conexao"}
             }
         }
     },
@@ -161,9 +168,10 @@
                 "process_service": {"S": "ecs"},
                 "extraction_period": {"S": "24:00"},
                 "force_run": {"S": "N"},
-                "last_extraction_date_insert": {"S": "2025-03-20 00:00:00"},
-                "last_extraction_date_update": {"S": "2025-03-20 00:00:00"},
-                "last_execution_date": {"S": "2025-03-20 00:00:00"}
+                "last_extraction_date": {"S": "2025-03-20 00:00:00"},
+                "last_execution_date": {"S": "2025-03-20 00:00:00"},
+                "chunk_size": {"S": "1000000"},
+                "secrets_value_name": {"S": "ambev/conexao"}
             }
         }
     },
@@ -182,9 +190,10 @@
                 "process_service": {"S": "ecs"},
                 "extraction_period": {"S": "24:00"},
                 "force_run": {"S": "N"},
-                "last_extraction_date_insert": {"S": "2025-03-20 00:00:00"},
-                "last_extraction_date_update": {"S": "2025-03-20 00:00:00"},
-                "last_execution_date": {"S": "2025-03-20 00:00:00"}
+                "last_extraction_date": {"S": "2025-03-20 00:00:00"},
+                "last_execution_date": {"S": "2025-03-20 00:00:00"},
+                "chunk_size": {"S": "1000000"},
+                "secrets_value_name": {"S": "ambev/conexao"}
             }
         }
     },
@@ -203,9 +212,10 @@
                 "process_service": {"S": "ecs"},
                 "extraction_period": {"S": "24:00"},
                 "force_run": {"S": "N"},
-                "last_extraction_date_insert": {"S": "2025-03-20 00:00:00"},
-                "last_extraction_date_update": {"S": "2025-03-20 00:00:00"},
-                "last_execution_date": {"S": "2025-03-20 00:00:00"}
+                "last_extraction_date": {"S": "2025-03-20 00:00:00"},
+                "last_execution_date": {"S": "2025-03-20 00:00:00"},
+                "chunk_size": {"S": "1000000"},
+                "secrets_value_name": {"S": "ambev/conexao"}
             }
         }
     }

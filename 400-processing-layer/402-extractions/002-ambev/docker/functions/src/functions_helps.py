@@ -8,6 +8,7 @@ import awswrangler as wr
 import boto3
 import pandas as pd
 import pytz
+import pyodbc
 
 # BIBLIOTECAS PRÃ“PRIAS
 #import functions_database as func_db
@@ -192,87 +193,55 @@ def update_item_dynamodb_processed(
     dynamodb_client: boto3.client,
     table_name: str,
     database: str,
-    last_extraction_date: str,
-    which_date: str,
+    new_last_extraction_date: str,
+    current_last_extraction_date: str,
+    extraction_type: str
 ):
-    """
-    Updates the 'last_extraction_date' and 'last_execution_date' fields of an item in a DynamoDB table.
-
-    This function updates the specified fields in the DynamoDB table for an item identified by the
-    'database' and 'table_name' keys. It also sets the 'last_execution_date' to the current time in
-    the 'America/Sao_Paulo' timezone.
-
-    Args:
-        dynamo_table_name (str): The name of the DynamoDB table to update.
-        dynamodb_client (boto3.client): A boto3 client object for interacting with DynamoDB.
-        table_name (str): The name of the table in the database, used as part of the primary key.
-        database (str): The name of the database, used as part of the primary key.
-        last_extration_date (str): The new extraction date to set, formatted as a string (e.g., 'YYYY-MM-DD').
-
-    Raises:
-        Exception: If an error occurs while updating the item in DynamoDB, an exception is raised
-                  with the error details.
-    """
     try:
-        print(f"  tabela dynamo {dynamo_table_name} ,   tabela no  dynamodb {table_name} , database {database}, last_date {last_extraction_date} which {which_date}")
-        response = dynamodb_client.get_item(
+        brazil_tz = pytz.timezone("America/Sao_Paulo")
+        last_execution_date = datetime.now(brazil_tz).strftime("%Y-%m-%d %H:%M:%S")
+        last_extraction_date = datetime.now(brazil_tz).strftime("%Y-%m-%d %H:%M:%S")
+        fields_to_update = {"last_execution_date": str(last_execution_date)}
+        # Updates the last run date if it is greater than the previous one
+        if current_last_extraction_date <= new_last_extraction_date:
+            fields_to_update["last_extraction_date"] = str(new_last_extraction_date)
+        # If load_type is "full_period" or "full_load", update the load_type field
+        if extraction_type in ["full"]:
+            fields_to_update["date_start"] = ""
+            fields_to_update["date_end"] = ""
+        # Dynamic construction of the update expression
+        update_expression = "SET "
+        expression_attribute_values = {}
+        for i, (field, value) in enumerate(fields_to_update.items()):
+            update_expression += f"{field} = :{field}"
+            if i < len(fields_to_update) - 1:
+                update_expression += ", "
+            expression_attribute_values[f":{field}"] = {"S": value}
+        # DynamoDB update
+        print(f"tabela dynamo = {dynamo_table_name}, database = {database}, table_name = {table_name}, update_expressiona = {update_expression}, update_atributes = {expression_attribute_values}")
+        dynamodb_client.update_item(
             TableName=dynamo_table_name,
-            Key={"database": {"S": database}, "table_name": {"S": table_name}},
-            ProjectionExpression="last_extraction_date_insert, last_extraction_date_update",
+             Key={
+            'database': {'S': database},  # Partition key
+            'table_name': {'S': table_name}  # Sort key
+            },
+            UpdateExpression= update_expression, # 'SET last_execution_date = :last_execution_date, last_extraction_date = :last_extraction_date',
+            ExpressionAttributeValues = expression_attribute_values,
+            # {
+            # ':last_execution_date': {'S': last_execution_date},
+            # ':last_extraction_date': {'S': last_extraction_date}
+            # },
         )
-        if which_date == "I": 
-            current_last_extraction_date = (
-                    response["Item"].get("last_extraction_date_insert", {}).get("S")
-            
-            )
-        else:
-            current_last_extraction_date = (
-                    response["Item"].get("last_extraction_date_update", {}).get("S")
-            
-            )
-        print(f"current_last_extraction_date {current_last_extraction_date} last_extraction_date {last_extraction_date}")
-        if current_last_extraction_date <= last_extraction_date:
-            brazil_tz = pytz.timezone("America/Sao_Paulo")
-            last_execution_date = datetime.now(brazil_tz).strftime("%Y-%m-%d %H:%M:%S")
-            if which_date == "I":
-                update_expression = "SET last_extraction_date_insert = :last_extraction_date_insert, last_execution_date = :last_execution_date"
-                expression_attribute_values = {
-                    ":last_extraction_date_insert": {"S": str(last_extraction_date)},
-                    ":last_execution_date": {"S": str(last_execution_date)},
-                }
-            else:
-                update_expression = "SET last_extraction_date_update = :last_extraction_date_update, last_execution_date = :last_execution_date"
-                expression_attribute_values = {
-                    ":last_extraction_date_update": {"S": str(last_extraction_date)},
-                    ":last_execution_date": {"S": str(last_execution_date)},
-                }
-            dynamodb_client.update_item(
-                TableName=dynamo_table_name,
-                Key={"database": {"S": database}, "table_name": {"S": table_name}},
-                UpdateExpression=update_expression,
-                ExpressionAttributeValues=expression_attribute_values,
-            )
-            logger.info(
-                "Updated last extract date on DynamoDB table for source %s and table %s",
-                database,
-                table_name,
-            )
-        else:
-            logger.info(
-                "Data not updated on DynamoDB table %s because the date of the last insertion is greater.",
-                table_name,
-            )
+        print(
+            f"Updated last extract date on DynamoDB table for source {database} and table {table_name}"
+        )
     except Exception as e:
-        logger.info(
-            "Error updating item in DynamoDB for database %s and table %s. Error message: %s",
-            database,
-            table_name,
-            str(e),
+        print(
+            f"Error updating item in DynamoDB for database {database} and table {table_name}. Error message: {str(e)}"
         )
         raise Exception(
-            f"Error updating item in DynamoDB table: {dynamo_table_name} for item with key {database} and {table_name} {e}"
+            f"Error updating item in DynamoDB table: {dynamo_table_name} for item with key {database} and {table_name}"
         ) from e
-
 
 # def assume_role_and_create_client(
 #     role_arn: str, session_name: str, client_service: str, region_name: str
@@ -369,3 +338,145 @@ def update_item_dynamodb_processed(
 #             f"Input event does not match the accepted pattern for the extraction process. Event: {event}"
 #         )
 #     return dates, date_end
+
+import pyodbc
+import pandas as pd
+import awswrangler as wr
+import logging
+
+# Configuração do logger
+logger = logging.getLogger(__name__)
+
+import pyodbc
+import pandas as pd
+import awswrangler as wr
+import logging
+
+# Configuração do logger
+logger = logging.getLogger(__name__)
+
+
+def create_dtype_from_mssql(connection_parameters, table_name):
+
+    logger.info(f"Tipagem de dados. Info: {table_name}")
+
+    try:
+        con = pyodbc.connect(**connection_parameters)
+        # Dividindo o nome da tabela (esquema e nome da tabela)
+        schema, table = table_name.split('.')
+
+        # Consulta para obter os tipos de dados das colunas
+        query_schema = f"""
+            SELECT COLUMN_NAME, DATA_TYPE
+            FROM INFORMATION_SCHEMA.COLUMNS
+            WHERE TABLE_NAME = '{table}'
+            AND TABLE_SCHEMA = '{schema}'
+            UNION
+            SELECT 'reference_date' AS COLUMN_NAME, 'datetime' as DATA_TYPE
+            ;
+        """
+
+        mssql_to_athena_dtype = {
+            # Tipos Numéricos
+            'smallint': 'smallint',              # Inteiro pequeno (2 bytes)
+            'integer': 'int',                    # Inteiro (4 bytes)
+            'bigint': 'bigint',                  # Inteiro grande (8 bytes)
+            'real': 'float',                     # Ponto flutuante de precisão simples
+            'double precision': 'double',        # Ponto flutuante de precisão dupla
+            'numeric': 'decimal',                # Números decimais com precisão arbitrária
+            'decimal': 'decimal',                # Decimais
+            'array': 'array',                    # array
+
+            # Tipos de Texto
+            'character varying': 'string',       # Varchar
+            'varchar': 'string',                 # Varchar
+            'text': 'string',                    # Texto
+            'character': 'char',                 # Char fixo
+
+            # Tipos de Data/Hora
+            'date': 'date',                      # Data (sem hora)
+            'time': 'time',                      # Hora (sem data)
+            'timestamp': 'timestamp',            # Data e hora (sem fuso horário)
+            'timestamp without time zone': 'timestamp',  # Data e hora sem fuso horário
+            'timestamp with time zone': 'timestamp with time zone',  # Data e hora com fuso horário
+            'interval': 'interval',              # Intervalo de tempo (não suportado diretamente, pode ser string)
+
+            # Tipos Booleanos
+            'boolean': 'boolean',                # Booleano
+
+            # Tipos de Dados Binários
+            'bytea': 'binary',                   # Dados binários (armazenados como binário)
+
+            # Tipos de Dados JSON
+            'json': 'string',                      # JSON
+            'jsonb': 'string',                     # JSON binário (compatível com JSON em Athena)
+
+            # Tipos Geométricos (convertidos para strings)
+            'point': 'string',                   # Ponto (representado como string ou JSON)
+            'polygon': 'string',                 # Polígono (representado como string ou JSON)
+            'line': 'string',                    # Linha (representada como string ou JSON)
+            'circle': 'string',                  # Círculo (representado como string ou JSON)
+
+            # Tipos UUID
+            'uuid': 'string',                    # UUID (armazenado como string)
+
+            # Tipos Especiais
+            'money': 'decimal',                  # Dinheiro (armazenado como decimal)
+        }
+
+
+        df_schema = wr.sqlserver.read_sql_query(query_schema, con=con)
+
+        con.close()
+
+    except Exception as e:
+        logger.error(f"Erro incremental extraction: {e}")
+        con.close()
+        raise e
+
+    df_dict = df_schema.to_dict(orient='records')
+
+    logger.info(f"Schema original. Info: {df_dict}")
+
+    # Criar o dicionário dtype a partir do schema do banco de dados
+    dtype = {row['COLUMN_NAME']: mssql_to_athena_dtype.get(row['DATA_TYPE'], 'string') for index, row in df_schema.iterrows()}
+
+    # Exibir o dtype detectado para verificação
+    logger.info(f"Schema pos tipagem. Info: {dtype}")
+
+    return dtype
+
+
+def write_data_to_s3(df, path, dtype, erro_path=None):
+    """Função para escrita de dados no s3 forçando a tipagem de dados de acordo
+    com a fonte de dados mssql
+
+    Args:
+        df (_type_): Data frame com os dados processados para serem escritos no s3
+        path (string): URI do s3 com caminho onde devem ser escritos os dados
+        dtype (_type_): Dicionário com mapeamento de coluna e tipagem que deve ser escrita
+    """
+    if df.empty:
+        logger.info(f"Dataframe vazio, nenhuma escrita realizada para path: {path}")
+        return
+
+    try:
+        wr.s3.to_parquet(
+            df=df,
+            path=path,
+            mode='append',
+            dataset=True,
+            dtype=dtype
+        )
+
+    except Exception as e:
+        logger.error(f"Erro ao salvar com dtype fornecido. Tentando com dtype convertido para string. Erro: {e}")
+#        wr.s3.to_parquet(df = df, path = erro_path, index = False)
+        df = df.astype(str)
+        wr.s3.to_parquet(
+            df=df,
+            path=erro_path,
+            mode='append',
+            dataset=True
+        )
+
