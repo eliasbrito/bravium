@@ -17,7 +17,8 @@
                 "last_extraction_date": {"S": "2025-03-20 00:00:00"},
                 "last_execution_date": {"S": "2025-03-20 00:00:00"},
                 "chunk_size": {"S": "1000000"},
-                "secrets_value_name": {"S": "ecore_dbprw"}
+                "secrets_value_name": {"S": "ecore_dbprw"},
+                "file_path": {"S": ""}
             }
         }
     },
@@ -39,7 +40,8 @@
                 "last_extraction_date": {"S": "2025-03-20 00:00:00"},
                 "last_execution_date": {"S": "2025-03-20 00:00:00"},
                 "chunk_size": {"S": "1000000"},
-                "secrets_value_name": {"S": "ecore_dbprw"}
+                "secrets_value_name": {"S": "ecore_dbprw"},
+                "file_path": {"S": ""}
             }
         }
     },
@@ -61,7 +63,8 @@
                 "last_extraction_date": {"S": "2025-03-20 00:00:00"},
                 "last_execution_date": {"S": "2025-03-20 00:00:00"},
                 "chunk_size": {"S": "1000000"},
-                "secrets_value_name": {"S": "ecore_dbprw"}
+                "secrets_value_name": {"S": "ecore_dbprw"},
+                "file_path": {"S": ""}
             }
         }
     },
@@ -83,7 +86,8 @@
                 "last_extraction_date": {"S": "2025-03-20 00:00:00"},
                 "last_execution_date": {"S": "2025-03-20 00:00:00"},
                 "chunk_size": {"S": "1000000"},
-                "secrets_value_name": {"S": "ecore_dbprw"}
+                "secrets_value_name": {"S": "ecore_dbprw"},
+                "file_path": {"S": ""}
             }
         }
     },
@@ -105,7 +109,8 @@
                 "last_extraction_date": {"S": "2025-03-20 00:00:00"},
                 "last_execution_date": {"S": "2025-03-20 00:00:00"},
                 "chunk_size": {"S": "1000000"},
-                "secrets_value_name": {"S": "ecore_dbprw"}
+                "secrets_value_name": {"S": "ecore_dbprw"},
+                "file_path": {"S": ""}
             }
         }
     },
@@ -127,7 +132,8 @@
                 "last_extraction_date": {"S": "2025-03-20 00:00:00"},
                 "last_execution_date": {"S": "2025-03-20 00:00:00"},
                 "chunk_size": {"S": "1000000"},
-                "secrets_value_name": {"S": "ecore_dbprw"}
+                "secrets_value_name": {"S": "ecore_dbprw"},
+                "file_path": {"S": ""}
             }
         }
     },
@@ -149,7 +155,8 @@
                 "last_extraction_date": {"S": "2025-03-20 00:00:00"},
                 "last_execution_date": {"S": "2025-03-20 00:00:00"},
                 "chunk_size": {"S": "1000000"},
-                "secrets_value_name": {"S": "ambev/conexao"}
+                "secrets_value_name": {"S": "ambev/conexao"},
+                "file_path": {"S": ""}
             }
         }
     },
@@ -171,7 +178,8 @@
                 "last_extraction_date": {"S": "2025-03-20 00:00:00"},
                 "last_execution_date": {"S": "2025-03-20 00:00:00"},
                 "chunk_size": {"S": "1000000"},
-                "secrets_value_name": {"S": "ambev/conexao"}
+                "secrets_value_name": {"S": "ambev/conexao"},
+                "file_path": {"S": ""}
             }
         }
     },
@@ -193,7 +201,8 @@
                 "last_extraction_date": {"S": "2025-03-20 00:00:00"},
                 "last_execution_date": {"S": "2025-03-20 00:00:00"},
                 "chunk_size": {"S": "1000000"},
-                "secrets_value_name": {"S": "ambev/conexao"}
+                "secrets_value_name": {"S": "ambev/conexao"},
+                "file_path": {"S": ""}
             }
         }
     },
@@ -215,7 +224,8 @@
                 "last_extraction_date": {"S": "2025-03-20 00:00:00"},
                 "last_execution_date": {"S": "2025-03-20 00:00:00"},
                 "chunk_size": {"S": "1000000"},
-                "secrets_value_name": {"S": "ambev/conexao"}
+                "secrets_value_name": {"S": "ambev/conexao"},
+                "file_path": {"S": ""}
             }
         }
     }

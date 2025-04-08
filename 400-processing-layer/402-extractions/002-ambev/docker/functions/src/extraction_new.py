@@ -1,19 +1,17 @@
 # BIBLIOTECAS PADRÃO
 import os
 import json
-from datetime import date
-import uuid
-from datetime import datetime
-import pytz
+import logging
+from datetime import date, datetime
 
 
 # BIBLIOTECAS DE TERCEIROS
+import pytz
 import boto3
 import pyodbc
-import logging
 import pandas as pd
 import awswrangler as wr
-from botocore.exceptions import ClientError
+
 
 # BIBLIOTECAS PRÓPRIAS
 import functions_helps as func_help
@@ -23,51 +21,6 @@ DYNAMO_TABLE_NAME_CONFIG_INGESTION = os.environ["DYNAMO_TABLE_NAME_CONFIG_INGEST
 # Configurando o logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
-
-
-def get_secret(region_name, secret_name):
-    """Função para obter as credenciais do AWS Secrets Manager
-
-    Args:
-        region_name (string): Região AWS da qual se deseja obter as credenciais
-        secret_name (string): Nome do secret a ser obtido do AWS Secrets Manager
-
-    Raises:
-        e: Erro ao obter as credenciais do AWS Secrets Manager
-
-    Returns:
-        dict: Valores presentes no secret
-    """
-
-    session = boto3.session.Session()
-    client = session.client(
-        service_name='secretsmanager',
-        region_name=region_name
-    )
-
-    try:
-        get_secret_value_response = client.get_secret_value(
-            SecretId=secret_name
-        )
-    except ClientError as e:
-        raise e
-
-    secret = get_secret_value_response['SecretString']
-
-    return secret
-
-# def str_to_date(date_str):
-#     """Função para trasformar uma data string para datetime no formato YYYY-MM-DD
-
-#     Args:
-#         date_str (string): Data no formato string
-
-#     Returns:
-#         <class 'datetime.datetime'>: Data no formato timestamp datetime
-#     """
-#     return datetime.strptime(date_str, '%Y-%m-%d %H:%M:%S')
-
-
 
 
 def full_load_extraction(connection_parameters, table_name, raw_bucket_name, source_name, region_name,  chunk_size):
@@ -90,9 +43,13 @@ def full_load_extraction(connection_parameters, table_name, raw_bucket_name, sou
     """
 
     try:
-        con = pyodbc.connect(**connection_parameters)
+        brt = pytz.timezone('America/Sao_Paulo')
 
-        dtype = func_help.create_dtype_from_mssql(connection_parameters, table_name)
+        con = pyodbc.connect(**connection_parameters)
+# 1. Cria dicionário de tipos SQL Server + mapeamento Athena
+        col_types_mssql, mssql_to_athena_dtype = func_help.create_dtype_from_mssql(connection_parameters, table_name)
+
+        # = func_help.create_dtype_from_mssql(connection_parameters, table_name)
         
         query = f"""
             SELECT *
@@ -100,13 +57,36 @@ def full_load_extraction(connection_parameters, table_name, raw_bucket_name, sou
         """
         logger.info(f"Iniciando leitura de dados: {table_name} ")
 
-        dfi = wr.sqlserver.read_sql_query(sql = query, con = con, chunksize=500000)
+        # dfi = wr.sqlserver.read_sql_query(sql = query, con = con, chunksize=500000)
+        # for df in dfi:
+        #     logger.info(f"Lendo {len(df)} linhas.")
+        #         # 2. Corrige binários e define schema pyarrow
+        #         df_corrigido, dtype_dict = func_help.prepare_for_athena_parquet(df, col_types_mssql, mssql_to_athena_dtype)
+
+        #     path = f"s3://{raw_bucket_name}/{source_name}/{table_name}/{date.today().strftime('%Y/%m/%d')}/"
+        #     erro_path = f"s3://{raw_bucket_name}/{source_name}/{table_name}/erro/{date.today().strftime('%Y/%m/%d')}/"
+        #     #func_help.write_data_to_s3(df, path, dtype, erro_path)
+        #     func_help.write_data_to_s3(df_corrigido, path, dtype_dict, erro_path)
+
+        #is_empty = True
+
+        dfi = wr.sqlserver.read_sql_query(sql=query, con=con, chunksize=500000)
+
         for df in dfi:
-            logger.info(f"Lendo {len(df)} linhas.")
-            path = f"s3://{raw_bucket_name}/{source_name}/{table_name}/{date.today().strftime('%Y/%m/%d')}/{uuid.uuid4()}.parquet"
-            erro_path = f"s3://{raw_bucket_name}/{source_name}/{table_name}/erro/{date.today().strftime('%Y/%m/%d')}/{uuid.uuid4()}.parquette"
-            func_help.write_data_to_s3(df, path, dtype, erro_path)
-            #wr.s3.to_parquet(df = df, path = path, index = False)
+            if not df.empty:
+                #is_empty = False
+      
+                # 2. Corrige binários e define schema pyarrow
+                df_corrigido, dtype_dict = func_help.prepare_for_athena_parquet(df, col_types_mssql, mssql_to_athena_dtype)
+
+                logger.info(f"Lendo {len(df_corrigido)} linhas.")
+
+                # 3. Define path
+                #time_path = func_help.get_time_path()
+                path = f"s3://{raw_bucket_name}/{source_name}/{table_name}/{date.today().strftime('%Y/%m/%d')}"
+                erro_path = f"s3://{raw_bucket_name}/{source_name}/{table_name}/erro/{date.today().strftime('%Y/%m/%d')}"
+
+                func_help.write_data_to_s3(df_corrigido, path, dtype_dict, erro_path)
 
         con.close()
         logger.info(f"Dados da tabela {table_name} lidos ")
@@ -115,16 +95,30 @@ def full_load_extraction(connection_parameters, table_name, raw_bucket_name, sou
         banco = source_name.lower()
         parts_table = table_name.split('.')
         tabela = parts_table[1]    
+        exec_date_time = datetime.now(brt)
+        execution_date_time = exec_date_time.strftime('%Y-%m-%d %H:%M:%S')
+        
         dynamodb_client = boto3.client("dynamodb", region_name=region_name)
-        # func_help.update_item_dynamodb_processed(
-        #     DYNAMO_TABLE_NAME_CONFIG_INGESTION,
-        #         dynamodb_client,
-        #         tabela,
-        #         banco,
-        #         pd.to_datetime(datetime.now()).strftime('%Y-%m-%d %H:%M:%S'), 
-        #         pd.to_datetime(datetime.now()).strftime('%Y-%m-%d %H:%M:%S'),
-        #         "full"
-        #     )
+        func_help.update_item_dynamodb_processed(
+            DYNAMO_TABLE_NAME_CONFIG_INGESTION,
+                dynamodb_client,
+                tabela,
+                banco,
+                execution_date_time, 
+                execution_date_time, # <-- Tabela full é a data de execução para tudo.
+                "full",
+                path
+            )
+        # dynamodb_client = boto3.client("dynamodb", region_name=region_name)
+        # # func_help.update_item_dynamodb_processed(
+        # #     DYNAMO_TABLE_NAME_CONFIG_INGESTION,
+        # #         dynamodb_client,
+        # #         tabela,
+        # #         banco,
+        # #         pd.to_datetime(datetime.now()).strftime('%Y-%m-%d %H:%M:%S'), 
+        # #         pd.to_datetime(datetime.now()).strftime('%Y-%m-%d %H:%M:%S'),
+        # #         "full"
+        # #     )
                 
     except Exception as e:
         logger.error("Erro full load extraction:", e)
@@ -141,9 +135,7 @@ def full_load_extraction(connection_parameters, table_name, raw_bucket_name, sou
 
     return result
 
-def incremental_extraction(extract_date, last_date_time, connection_parameters, table_name, column_insert, column_update, raw_bucket_name, source_name, dtini, dtfim,region_name,chunk_size):
-
-#def incremental_extraction(extract_date, connection_parameters, table_name, column, raw_bucket_name, source_name, dtype, dtini, dtfim):
+def incremental_extraction(execution_date, last_date_time, connection_parameters, table_name, column_insert, column_update, raw_bucket_name, source_name, dtini, dtfim,region_name,chunk_size):
     """Função dedicada a implementação da extração incremental dos dados da mssql da Amveb 
     baseado na coluna de data de criação do registro na tabela de origem
 
@@ -169,12 +161,14 @@ def incremental_extraction(extract_date, last_date_time, connection_parameters, 
           Quando a extração é Ambev e não full a extração deve trazer os dois últimos meses. 
           Já a Bravium precisa trazer desde a última execução (last_inserted_date ou last_updated_date), o que deve ocorrer a cada 30 minutos
         """
-        print("entrou na incremental")
+        
         brt = pytz.timezone('America/Sao_Paulo')
+        new_last_date_time = datetime.strptime(last_date_time, '%Y-%m-%d %H:%M:%S')
+        
         # Condicional para definir start_date
         if source_name == "AMBEV":
             # Data atual
-            new_last_date_time = pd.to_datetime(extract_date)
+            new_last_date_time = pd.to_datetime(execution_date)
             current_date = pd.to_datetime(datetime.now())
 
             # Calcular a data 2 meses antes da data atual
@@ -203,6 +197,7 @@ def incremental_extraction(extract_date, last_date_time, connection_parameters, 
             current_date = datetime.now()
             current_date_str = current_date.strftime('%Y-%m-%d %H:%M:%S')
 
+            
         # queries para tabelas que possuem coluna de inserção de dados
         if (dtini is None or not dtini) and  (dtfim is None or not dtfim):
             # Verificar se column_update existe e montar a query dinamicamente
@@ -286,43 +281,56 @@ def incremental_extraction(extract_date, last_date_time, connection_parameters, 
                     ORDER BY reference_date DESC;
                 """
 
-        print(query)
-
         con = pyodbc.connect(**connection_parameters)
-        
-         # cria o dicionário dtype com os tipos de dados da tabela no banco para padronização do data lake
-        dtype = func_help.create_dtype_from_mssql(connection_parameters, table_name)
 
-        logger.info(f"Iniciando leitura de dados: {table_name} ")
-        
-        new_last_date_time = pd.Timestamp(last_date_time)
-        
+        # 1. Cria dicionário de tipos SQL Server + mapeamento Athena
+        col_types_mssql, mssql_to_athena_dtype = func_help.create_dtype_from_mssql(connection_parameters, table_name)
+
+        logger.info(f"Iniciando leitura de dados: {table_name}")
+
+        exec_date_time = datetime.now(brt)
+        execution_date_time = exec_date_time.strftime('%Y-%m-%d %H:%M:%S')
+
         is_empty = True
-        
-        dfi = wr.sqlserver.read_sql_query(sql = query, con = con, chunksize=500000)
+
+        dfi = wr.sqlserver.read_sql_query(sql=query, con=con, chunksize=500000)
+
         for df in dfi:
             if not df.empty:
                 is_empty = False
-                date_max_df = df.iloc[0]['reference_date']
+      
+                # 2. Corrige binários e define schema pyarrow
+                df_corrigido, dtype_dict = func_help.prepare_for_athena_parquet(df, col_types_mssql, mssql_to_athena_dtype)
+
+                # 3. Pega a data mais recente
+                date_max_df = df_corrigido.iloc[0]['reference_date']
                 if date_max_df > new_last_date_time:
                     new_last_date_time = date_max_df
-                logger.info(f"Lendo {len(df)} linhas.")
-                path = f"s3://{raw_bucket_name}/{source_name}/{table_name}/{date.today().strftime('%Y/%m/%d')}/{uuid.uuid4()}.parquet"
-                erro_path = f"s3://{raw_bucket_name}/{source_name}/{table_name}/erro/{date.today().strftime('%Y/%m/%d')}/{uuid.uuid4()}.parquette"
-                func_help.write_data_to_s3(df, path, dtype, erro_path)
-                #wr.s3.to_parquet(df = df, path = path, index = False)
-        
+
+                logger.info(f"Lendo {len(df_corrigido)} linhas.")
+
+                # 4. Define path
+                time_path = func_help.get_time_path()
+                path = f"s3://{raw_bucket_name}/{source_name}/{table_name}/{date.today().strftime('%Y/%m/%d')}/{time_path}"
+                erro_path = f"s3://{raw_bucket_name}/{source_name}/{table_name}/erro/{date.today().strftime('%Y/%m/%d')}/{time_path}"
+
+                func_help.write_data_to_s3(df_corrigido, path, dtype_dict, erro_path)
+
         banco = source_name.lower()
         parts_table = table_name.split('.')
         tabela = parts_table[1]    
         dynamodb_client = boto3.client("dynamodb", region_name=region_name)
+
+        new_last_date_time = new_last_date_time.strftime('%Y-%m-%d %H:%M:%S')
+        print(f"formatando new_last_date_time {new_last_date_time} e execution_date_time {execution_date_time}") 
+
         if source_name == "AMBEV" and (dtini is None or not dtini) and  (dtfim is None or not dtfim):
             # Calcular new_last_date_time (2 meses a partir da data corrente)
             new_last_date_time = current_date + pd.DateOffset(months=2)
         elif source_name != "AMBEV" and (dtini is None or not dtini) and  (dtfim is None or not dtfim):
             if is_empty == True:
                 new_last_date_time = datetime.now(brt)
-                print(f"se NAO AMBEV e dtini e dtfim vazios e df_insert vazio entao dt atualizacao: {new_last_date_time}")
+                print(f"se NAO AMBEV e dtini e dtfim vazios e df vazio entao dt atualizacao: {new_last_date_time}")
                 # Updated DynamoDB table
                 # func_help.update_item_dynamodb_processed(
                 #     DYNAMO_TABLE_NAME_CONFIG_INGESTION,
@@ -333,15 +341,17 @@ def incremental_extraction(extract_date, last_date_time, connection_parameters, 
                 #         new_last_date_time.strftime('%Y-%m-%d %H:%M:%S'),"incremental","no"
                 #     )
             else:
-                print(f"se NAO AMBEV e dtini e dtfim vazios e df_insert NAO vazio entao dt atualizacao: {new_last_date_time}")
-                # func_help.update_item_dynamodb_processed(
-                #     DYNAMO_TABLE_NAME_CONFIG_INGESTION,
-                #         dynamodb_client,
-                #         tabela,
-                #         banco,
-                #         last_date_time.strftime('%Y-%m-%d %H:%M:%S'), 
-                #         new_last_date_time.strftime('%Y-%m-%d %H:%M:%S'),"incremental","no"
-                #     )
+                print(f"se NAO AMBEV e dtini e dtfim vazios e df NAO vazio entao dt atualizacao: {new_last_date_time}")
+                func_help.update_item_dynamodb_processed(
+                    DYNAMO_TABLE_NAME_CONFIG_INGESTION,
+                        dynamodb_client,
+                        tabela,
+                        banco,
+                        execution_date_time, 
+                        new_last_date_time,
+                        "incremental",
+                        path
+                    )
      
 
     except Exception as e:
@@ -352,82 +362,11 @@ def incremental_extraction(extract_date, last_date_time, connection_parameters, 
 
     result = {
         "status": "success",
-        "message": f"Extração da tabela: {table_name} data {extract_date}"
+        "message": f"Extração da tabela: {table_name} data {execution_date}"
     }
 
     return result
 
-def create_dtype_from_mssql(connection_parameters, table_name):
-
-    logger.info(f"Tipagem de dados. Info: {table_name}")
-
-    con = pyodbc.connect(**connection_parameters)
-    try:
-        parts = table_name.split('.')
-
-        # A primeira parte é o esquema (sch) e a segunda é a tabela (tbl)
-        sch = parts[0]  
-        tbl = parts[1]  
-
-        query_schema = f"""
-            SELECT COLUMN_NAME, DATA_TYPE
-            FROM INFORMATION_SCHEMA.COLUMNS
-            WHERE TABLE_NAME = '{tbl}'
-            AND TABLE_SCHEMA = '{sch}';
-                        """
-
-        mssql_to_athena_dtype = {
-            # Tipos Numéricos
-            'smallint': 'smallint',              # Inteiro pequeno (2 bytes)
-            'int': 'int',                    # Inteiro (4 bytes)
-            'bigint': 'bigint',                  # Inteiro grande (8 bytes)
-            'real': 'real',                     # Ponto flutuante de precisão simples
-            'float': 'float',        # Ponto flutuante de precisão dupla
-            'numeric': 'decimal',                # Números decimais com precisão arbitrária
-            'decimal': 'decimal',                # Decimais
-    
-            # Tipos de Texto
-            'nvarchar': 'string',       # Varchar
-            'varchar': 'string',                 # Varchar
-            'text': 'string',                    # Texto
-            'char': 'char',                 # Char fixo
-
-            # Tipos de Data/Hora
-            #'date': 'date',                      # Data (sem hora)
-            'date': 'timestamp', #coloquei esse mapeamento, pois date estava dando erro. Tenho que testar com esse tipo para ver se para o erro
-            'time': 'time',                      # Hora (sem data)
-            'datetime': 'timestamp',            # Data e hora (precisão de milissegundos)
-            'smalldatetime': 'timestamp',  # Data e hora com precisão de minutos (sem frações de segundo)
-            'datetime2': 'timestamp' ,  # Data e hora com precisão ajustável
-            'int96': 'timestamp',
-    
-            # Tipos Booleanos
-            'bit': 'boolean',                # Booleano
-
-            # Tipos de Dados JSON
-            'json': 'string',                      # JSON
-        }
-
-        df_schema = wr.sqlserver.read_sql_query(sql = query_schema, con = con)
-  
-        con.close()
-  
-    except Exception as e:
-        logger.error("Erro creating dtype:", e)
-        con.close()
-        raise e
-
-    df_dict = df_schema.to_dict(orient='records')
-
-    logger.info(f"Schema original. Info: {df_dict}")
-
-    # Criar o dicionário dtype a partir do schema do banco de dados
-    dtype = {row['COLUMN_NAME']: mssql_to_athena_dtype.get(row['DATA_TYPE'], 'string') for index, row in df_schema.iterrows()}
-
-    # Exibir o dtype detectado para verificação
-    logger.info(f"Schema pos tipagem. Info: {dtype}")
- 
-    return dtype
 
 def main():
     
@@ -463,7 +402,7 @@ def main():
 
         print(f"secrets = {secret_name}, source= {source_name}, table_name = {table_name}, input_execution_date = {input_execution_date}, column_insert={column_insert}, column_update={column_update}, dtini={dtini}, dtfim={dtfim}, last_datetime = {last_date_time}, extraction_type = {extraction_type}")
         
-        secret = get_secret(region, secret_name)
+        secret = func_help.get_secret(region, secret_name)
         secret = json.loads(secret)
 
         connection_parameters = {
