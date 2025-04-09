@@ -36,16 +36,35 @@ def get_time_path():
 
     return formatted_time
 
-def str_to_date(date_str):
-    """Função para trasformar uma data string para datetime no formato YYYY-MM-DD
+def calculate_load_period(dtini, dtfim, last_extracion_date, database):
 
-    Args:
-        date_str (string): Data no formato string
+        brt = pytz.timezone('America/Sao_Paulo')
+        exec_date_time = datetime.now(brt)
 
-    Returns:
-       <class 'datetime.datetime'>: Data no formato timestamp datetime
-    """
-    return datetime.strptime(date_str, '%Y-%m-%d %H:%M:%S') 
+        if (dtini is None or not dtini) and  (dtfim is None or not dtfim):
+            if database == "AMBEV":
+                # Convert to datetime
+                dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
+                dtini = dtini - pd.DateOffset(months=2)
+            else:
+                dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
+
+            dtfim = exec_date_time
+        elif (dtini is not None and dtini != "") and  (dtfim is None or not dtfim):
+            dtfim = exec_date_time
+        elif (dtini is None or not dtini) and  (dtfim is not None and dtfim != ""):
+            if database == "AMBEV":
+                # Convert to datetime
+                dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
+                dtini = dtini - pd.DateOffset(months=2)
+            else:
+                dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
+            
+        dtini = dtini.strftime("%Y-%m-%d %H:%M:%S")
+        dtfim = dtfim.strftime("%Y-%m-%d %H:%M:%S")
+
+        print(f"dtini = {dtini} dtfim = {dtfim} database = {database}")
+        return dtini, dtfim
 
 def update_item_dynamodb_processed(
     dynamo_table_name: str,
@@ -61,13 +80,11 @@ def update_item_dynamodb_processed(
         fields_to_update = {"last_execution_date": str(execution_date)}
         fields_to_update["last_extraction_date"] = str(extraction_date)
         fields_to_update["file_path"] = str(file_path)
-        # Updates the last run date if it is greater than the previous one
-        # if current_last_extraction_date <= new_last_extraction_date:
-        #     fields_to_update["last_extraction_date"] = str(new_last_extraction_date)
-        # If load_type is "full_period" or "full_load", update the load_type field
+       
         if extraction_type in ["full"]:
             fields_to_update["date_start"] = ""
             fields_to_update["date_end"] = ""
+       
         # Dynamic construction of the update expression
         update_expression = "SET "
         expression_attribute_values = {}
@@ -76,6 +93,7 @@ def update_item_dynamodb_processed(
             if i < len(fields_to_update) - 1:
                 update_expression += ", "
             expression_attribute_values[f":{field}"] = {"S": value}
+       
         # DynamoDB update
         print(f"tabela dynamo = {dynamo_table_name}, database = {database}, table_name = {table_name}, update_expressiona = {update_expression}, update_atributes = {expression_attribute_values}")
         dynamodb_client.update_item(
@@ -86,10 +104,6 @@ def update_item_dynamodb_processed(
             },
             UpdateExpression= update_expression, # 'SET last_execution_date = :last_execution_date, last_extraction_date = :last_extraction_date',
             ExpressionAttributeValues = expression_attribute_values,
-            # {
-            # ':last_execution_date': {'S': last_execution_date},
-            # ':last_extraction_date': {'S': last_extraction_date}
-            # },
         )
         print(
             f"Updated last extract date on DynamoDB table for source {database} and table {table_name}"
@@ -132,105 +146,6 @@ def get_secret(region_name, secret_name):
     secret = get_secret_value_response['SecretString']
 
     return secret
-
-
-    
-# def create_dtype_from_mssql(connection_parameters, table_name):
-
-#     logger.info(f"Tipagem de dados. Info: {table_name}")
-
-#     try:
-#         con = pyodbc.connect(**connection_parameters)
-#         # Dividindo o nome da tabela (esquema e nome da tabela)
-#         schema, table = table_name.split('.')
-
-#         # Consulta para obter os tipos de dados das colunas
-#         query_schema = f"""
-#             SELECT COLUMN_NAME, DATA_TYPE
-#             FROM INFORMATION_SCHEMA.COLUMNS
-#             WHERE TABLE_NAME = '{table}'
-#             AND TABLE_SCHEMA = '{schema}'
-#             UNION
-#             SELECT 'reference_date' AS COLUMN_NAME, 'datetime' as DATA_TYPE
-#             ;
-#         """
-
-#         mssql_to_athena_dtype = {
-#             # Tipos Numéricos
-#             'smallint': 'smallint',              # Inteiro pequeno (2 bytes)
-#             'integer': 'int',                    # Inteiro (4 bytes)
-#             'int': 'int',
-#             'bigint': 'bigint',                  # Inteiro grande (8 bytes)
-#             'real': 'float',                     # Ponto flutuante de precisão simples
-#             'double precision': 'float',        # Ponto flutuante de precisão dupla
-#             'numeric': 'float',                # Números decimais com precisão arbitrária
-#             'decimal': 'float',                # Decimais
-#             'array': 'array',                    # array
-
-#             # Tipos de Texto
-#             'character varying': 'string',       # Varchar
-#             'varchar': 'string',                 # Varchar
-#             'nvarchar': 'string',                 # Varchar
-#             'text': 'string',                    # Texto
-#             'character': 'char',                 # Char fixo
-
-#             # Tipos de Data/Hora
-#             'date': 'date',                      # Data (sem hora)
-#             'time': 'time',                      # Hora (sem data)
-#             'timestamp': 'timestamp',            # Data e hora (sem fuso horário)
-#             'datetime': 'timestamp',
-#             'datetime2': 'timestamp',
-#             'timestamp without time zone': 'timestamp',  # Data e hora sem fuso horário
-#             'timestamp with time zone': 'timestamp with time zone',  # Data e hora com fuso horário
-#             'interval': 'interval',              # Intervalo de tempo (não suportado diretamente, pode ser string)
-
-#             # Tipos Booleanos
-#             'boolean': 'boolean',                # Booleano
-
-#             # Tipos de Dados Binários
-#             'bytea': 'binary',                   # Dados binários (armazenados como binário)
-#             'varbinary': 'string',
-
-#             # Tipos de Dados JSON
-#             'json': 'string',                      # JSON
-#             'jsonb': 'string',                     # JSON binário (compatível com JSON em Athena)
-
-#             # Tipos Geométricos (convertidos para strings)
-#             'point': 'string',                   # Ponto (representado como string ou JSON)
-#             'polygon': 'string',                 # Polígono (representado como string ou JSON)
-#             'line': 'string',                    # Linha (representada como string ou JSON)
-#             'circle': 'string',                  # Círculo (representado como string ou JSON)
-
-#             # Tipos UUID
-#             'uuid': 'string',                    # UUID (armazenado como string)
-
-#             # Tipos Especiais
-#             'money': 'float',                  # Dinheiro (armazenado como decimal)
-#             'bit': 'string', 
-#             'uniqueidentifier': 'string'
-#         }
-
-
-#         df_schema = wr.sqlserver.read_sql_query(query_schema, con=con)
-
-#         con.close()
-
-    # except Exception as e:
-    #     logger.error(f"Erro incremental extraction: {e}")
-    #     con.close()
-    #     raise e
-
-    # df_dict = df_schema.to_dict(orient='records')
-
-    # logger.info(f"Schema original. Info: {df_dict}")
-
-    # # Criar o dicionário dtype a partir do schema do banco de dados
-    # dtype = {row['COLUMN_NAME']: mssql_to_athena_dtype.get(row['DATA_TYPE'], 'string') for index, row in df_schema.iterrows()}
-
-    # # Exibir o dtype detectado para verificação
-    # logger.info(f"Schema pos tipagem. Info: {dtype}")
-
-    # return dtype
 
 # --------------------------------------------
 # 1. Função que mapeia tipos e corrige binários
@@ -340,8 +255,6 @@ def write_data_to_s3(df, path, dtype, erro_path=None):
         path (string): URI do s3 com caminho onde devem ser escritos os dados
         dtype (_type_): Dicionário com mapeamento de coluna e tipagem que deve ser escrita
     """
-    # new_path = f"{path}/{uuid.uuid4()}.parquet"
-    # new_erro_path = f"{erro_path}/{uuid.uuid4()}.parquet"
     if df.empty:
         logger.info(f"Dataframe vazio, nenhuma escrita realizada para path: {path}")
         return
@@ -351,11 +264,10 @@ def write_data_to_s3(df, path, dtype, erro_path=None):
             df=df,
             path=path,
             dataset=True,
-            schema_evolution=True,
             compression='snappy',
-            use_threads=True,
             dtype=dtype  # <- 100% compatível agora
         )
+        return path
 
     except Exception as e:
         logger.error(f"Erro ao salvar com dtype fornecido. Tentando com dtype convertido para string. Erro: {e}")
@@ -367,4 +279,4 @@ def write_data_to_s3(df, path, dtype, erro_path=None):
             dataset=True,
             mode='append'
         )
-
+        return erro_path

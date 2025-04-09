@@ -1,7 +1,8 @@
 # BIBLIOTECAS PADRÃƒO
 from datetime import datetime, timedelta
 import logging
-#from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Tuple
+import numpy as np
 
 # BIBLIOTECAS DE TERCEIROS
 import awswrangler as wr
@@ -9,210 +10,81 @@ import boto3
 import pandas as pd
 import pytz
 import pyodbc
+import pyarrow as pa
+import base64
 
-# BIBLIOTECAS PRÃ“PRIAS
-#import functions_database as func_db
+import awswrangler as wr
+import logging
+from botocore.exceptions import ClientError
 
+# Configuração do logger
+logger = logging.getLogger(__name__)
 
-# Basic logging configuration
-logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
+def get_time_path():
+    brasil_tz = pytz.timezone('America/Sao_Paulo')
+    now = datetime.now(brasil_tz)
 
-# def split_data_by_day(
-#     df: pd.DataFrame, column_updated: str
-# ) -> Dict[datetime.date, pd.DataFrame]:
-#     """
-#     Split a DataFrame into multiple DataFrames, each containing data for a single day.
+    # Verifica se o minuto é menor que 30
+    if now.minute < 30:
+        # Se sim, retorna a hora cheia (HH00)
+        formatted_time = now.strftime('%H') + '00'
+    else:
+        # Se não, retorna a hora com "30" (HH30)
+        formatted_time = now.strftime('%H') + '30'
 
-#     This function takes a DataFrame and groups its rows by unique dates based on a specified
-#     timestamp column, returning a dictionary where each key is a date, and each value is a
-#     DataFrame with rows from that date.
+    return formatted_time
 
-#     Args:
-#         df (pd.DataFrame): The DataFrame to split, containing a datetime column.
-#         column_updated (str): The name of the column with datetime information used for grouping.
+def calculate_load_period(dtini, dtfim, last_extracion_date, database):
 
-#     Returns:
-#         Dict[datetime.date, pd.DataFrame]: A dictionary with dates as keys and DataFrames as values,
-#                                            each containing rows corresponding to a specific day.
-#     """
-#     df[column_updated] = pd.to_datetime(df[column_updated], format="ISO8601")
-#     grouped = df.groupby(df[column_updated].dt.date)
-#     return {date: group for date, group in grouped}
+        brt = pytz.timezone('America/Sao_Paulo')
+        exec_date_time = datetime.now(brt)
 
+        if (dtini is None or not dtini) and  (dtfim is None or not dtfim):
+            if database == "AMBEV":
+                # Convert to datetime
+                dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
+                dtini = dtini - pd.DateOffset(months=2)
+            else:
+                dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
 
-# def s3_save_by_day(
-#     df: pd.DataFrame,
-#     column_updated: str,
-#     bucket_name: str,
-#     source: str,
-#     table_name: str,
-#     load_type: str,
-#     date: str = None,
-#     dtypes: dict = None,
-# ) -> List[str]:
-#     """
-#     Save a DataFrame to an S3 bucket in Parquet format, with the option to split data by day.
+            dtfim = exec_date_time
+        elif (dtini is not None and dtini != "") and  (dtfim is None or not dtfim):
+            dtfim = exec_date_time
+        elif (dtini is None or not dtini) and  (dtfim is not None and dtfim != ""):
+            if database == "AMBEV":
+                # Convert to datetime
+                dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
+                dtini = dtini - pd.DateOffset(months=2)
+            else:
+                dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
+            
+        dtini = dtini.strftime("%Y-%m-%d %H:%M:%S")
+        dtfim = dtfim.strftime("%Y-%m-%d %H:%M:%S")
 
-#     This function saves data from a DataFrame to an S3 bucket, organizing the data into folders
-#     by date if specified. It supports full or incremental loads, where full loads can be divided
-#     by day based on a timestamp column, and incremental or full_period loads can be saved to a
-#     specific date directory.
-
-#     Args:
-#         df (pd.DataFrame): The DataFrame to save.
-#         column_updated (str): The column containing datetime values used for daily grouping.
-#         bucket_name (str): The name of the S3 bucket.
-#         source (str): Source identifier, used in the S3 path structure.
-#         table_name (str): Name of the table, used in the S3 path structure.
-#         load_type (str): Type of load.
-#         date (str, optional): Date string in 'YYYY-MM-DD' format, used when 'load_type' is "incremental" or "full_period". Defaults to None.
-#         dtypes (dict, optional): Dictionary specifying data types for DataFrame columns. Defaults to None.
-
-#     Raises:
-#         ValueError: If 'load_type' is not one of "full", "incremental", "full_period" or "full_load".
-
-#     Returns:
-#         List[str]: A list of S3 paths where the data was saved.
-
-#     Notes:
-#         - For "full" load with a specified 'column_updated', the data will be split by day based on 'column_updated'.
-#         - For "incremental" or "full_period" loads, data will be saved under a specific date path.
-#         - Logs the operation result, including information on data insertion by day or empty DataFrame.
-#     """
-#     if not df.empty:
-#         if load_type == "full" and column_updated:
-#             dfs_by_day = split_data_by_day(df, column_updated)
-#             response_path_all = []
-#             for date, daily_df in dfs_by_day.items():
-#                 path = f"s3://{bucket_name}/{source}/{table_name.replace(".", "_")}/{date.year}/{date.month:02}/{date.day:02}"
-#                 response_path = save_to_s3_parquet(
-#                     daily_df, path, source, table_name, dtypes=dtypes
-#                 )
-#                 response_path_all += response_path
-#                 logger.info(
-#                     "Data inserted into s3 for the table %s and for the day %s",
-#                     table_name,
-#                     date,
-#                 )
-#         elif (
-#             (load_type == "incremental")
-#             or (load_type == "full_period")
-#             or (load_type == "full_load")
-#         ):
-#             path = f"s3://{bucket_name}/{source}/{table_name.replace(".", "_")}/{date.replace("-", "/")}"
-#             response_path_all = save_to_s3_parquet(
-#                 df, path, source, table_name, dtypes=dtypes
-#             )
-#             logger.info(
-#                 "Data inserted into s3 for the table %s and for the day %s",
-#                 table_name,
-#                 date,
-#             )
-#         elif load_type == "full" and not column_updated:
-#             path = f"s3://{bucket_name}/{source}/{table_name.replace(".", "_")}"
-#             response_path_all = save_to_s3_parquet(
-#                 df, path, source, table_name, dtypes=dtypes
-#             )
-#             logger.info("Data inserted into s3 for the table %s", table_name)
-#         else:
-#             raise ValueError(
-#                 "The 'load_type' parameter must be either 'full', 'incremental', 'full_period' or 'full_load'."
-#             )
-#         return response_path_all
-#     else:
-#         logger.info(
-#             "Empty dataframe. There was no new data for the table %s",
-#             table_name,
-#         )
-#         return []
-
-
-# def save_to_s3_parquet(
-#     df: pd.DataFrame,
-#     path: str,
-#     source: str,
-#     table: str,
-#     index: bool = False,
-#     dataset: bool = True,
-#     mode: str = "overwrite",
-#     dtypes: dict = None,
-# ) -> list:
-#     """
-#     Save a Pandas DataFrame to an S3 bucket in Parquet format using AWS Data Wrangler.
-
-#     This function saves the DataFrame to the specified S3 path, with additional options for specifying
-#     the dataset format, index handling, writing mode, and custom data types. It logs the success or
-#     failure of the save operation with the source and table names for easy tracking.
-
-#     Args:
-#         df (pd.DataFrame): The DataFrame to save.
-#         path (str): S3 bucket path where the Parquet file will be saved.
-#         source (str): Identifier for the data source, used in logging.
-#         table (str): Identifier for the table, used in logging.
-#         index (bool, optional): Whether to write the DataFrame index to the file. Defaults to False.
-#         dataset (bool, optional): If True, writes the data in dataset format, allowing partitioned data.
-#                                   Defaults to True.
-#         mode (str, optional): Write mode, either "overwrite" or "append". Defaults to "overwrite".
-#         dtypes (dict, optional): Dictionary specifying data types for DataFrame columns. Defaults to None.
-
-#     Raises:
-#         Exception: If saving the data fails, raises an exception with a detailed error message.
-
-#     Returns:
-#         list: List of paths where the data was saved in S3.
-#     """
-#     try:
-#         response = wr.s3.to_parquet(
-#             df=df,
-#             path=path,
-#             index=index,
-#             dataset=dataset,
-#             mode=mode,
-#             dtype=dtypes,
-#         )
-#         logger.info(
-#             "Data saved to bucket successfully for source %s and table %s",
-#             source,
-#             table,
-#         )
-#         return response["paths"]
-#     except Exception as e:
-#         logger.info(
-#             "Error saving data to bucket for source %s and table %s. Error message: %s",
-#             source,
-#             table,
-#             str(e),
-#         )
-#         raise Exception(f"Erro ao salvar dados no S3 em {path}") from e
-
+        print(f"dtini = {dtini} dtfim = {dtfim} database = {database}")
+        return dtini, dtfim
 
 def update_item_dynamodb_processed(
     dynamo_table_name: str,
     dynamodb_client: boto3.client,
     table_name: str,
     database: str,
-    new_last_extraction_date: str,
-    current_last_extraction_date: str,
-    extraction_type: str
+    execution_date: str,
+    extraction_date: str,
+    extraction_type: str,
+    file_path: str
 ):
     try:
-        brazil_tz = pytz.timezone("America/Sao_Paulo")
-        last_execution_date = datetime.now(brazil_tz).strftime("%Y-%m-%d %H:%M:%S")
-        last_extraction_date = datetime.now(brazil_tz).strftime("%Y-%m-%d %H:%M:%S")
-        fields_to_update = {"last_execution_date": str(last_execution_date)}
-        # Updates the last run date if it is greater than the previous one
-        
-        
-        if current_last_extraction_date <= new_last_extraction_date:
-            fields_to_update["last_extraction_date"] = str(new_last_extraction_date)
-        # If load_type is "full_period" or "full_load", update the load_type field
-        
+        fields_to_update = {"last_execution_date": str(execution_date)}
+        fields_to_update["last_extraction_date"] = str(extraction_date)
+        fields_to_update["file_path"] = str(file_path)
+       
         if extraction_type in ["full"]:
             fields_to_update["date_start"] = ""
             fields_to_update["date_end"] = ""
-        
+       
         # Dynamic construction of the update expression
         update_expression = "SET "
         expression_attribute_values = {}
@@ -221,6 +93,7 @@ def update_item_dynamodb_processed(
             if i < len(fields_to_update) - 1:
                 update_expression += ", "
             expression_attribute_values[f":{field}"] = {"S": value}
+       
         # DynamoDB update
         print(f"tabela dynamo = {dynamo_table_name}, database = {database}, table_name = {table_name}, update_expressiona = {update_expression}, update_atributes = {expression_attribute_values}")
         dynamodb_client.update_item(
@@ -231,10 +104,6 @@ def update_item_dynamodb_processed(
             },
             UpdateExpression= update_expression, # 'SET last_execution_date = :last_execution_date, last_extraction_date = :last_extraction_date',
             ExpressionAttributeValues = expression_attribute_values,
-            # {
-            # ':last_execution_date': {'S': last_execution_date},
-            # ':last_extraction_date': {'S': last_extraction_date}
-            # },
         )
         print(
             f"Updated last extract date on DynamoDB table for source {database} and table {table_name}"
@@ -247,176 +116,137 @@ def update_item_dynamodb_processed(
             f"Error updating item in DynamoDB table: {dynamo_table_name} for item with key {database} and {table_name}"
         ) from e
 
+def get_secret(region_name, secret_name):
+    """Função para obter as credenciais do AWS Secrets Manager
 
-# def assume_role_and_create_client(
-#     role_arn: str, session_name: str, client_service: str, region_name: str
-# ) -> boto3.client:
-#     """
-#     Assumes an AWS IAM role and creates a boto3 client for a specified service.
+    Args:
+        region_name (string): Região AWS da qual se deseja obter as credenciais
+        secret_name (string): Nome do secret a ser obtido do AWS Secrets Manager
 
-#     This function uses the AWS Security Token Service (STS) to assume a role specified by
-#     the provided ARN ('role_arn'). It then retrieves temporary credentials and creates a
-#     boto3 client for the desired AWS service.
+    Raises:
+        e: Erro ao obter as credenciais do AWS Secrets Manager
 
-#     Args:
-#         role_arn (str): The Amazon Resource Name (ARN) of the role to assume.
-#         session_name (str): An identifier for the assumed session.
-#         client_service (str): The AWS service for which the boto3 client is to be created
-#             (e.g., "cognito", "dynamodb").
-#         region_name (str): The AWS region for the client.
+    Returns:
+        dict: Valores presentes no secret
+    """
 
-#     Returns:
-#         boto3.client: A boto3 client configured with the temporary credentials obtained
-#             from assuming the role.
-#     """
-#     sts_client = boto3.client("sts", region_name=region_name)
-#     assumed_role = sts_client.assume_role(
-#         RoleArn=role_arn, RoleSessionName=session_name
-#     )
-#     credentials = assumed_role["Credentials"]
-#     client = boto3.client(
-#         client_service,
-#         aws_access_key_id=credentials["AccessKeyId"],
-#         aws_secret_access_key=credentials["SecretAccessKey"],
-#         aws_session_token=credentials["SessionToken"],
-#         region_name=region_name
-#     )
-#     return client
+    session = boto3.session.Session()
+    client = session.client(
+        service_name='secretsmanager',
+        region_name=region_name
+    )
 
-
-# def process_dates(
-#     event: Dict[str, Any], con: boto3.client = None
-# ) -> Tuple[pd.DatetimeIndex, str]:
-#     """
-#     Processes dates based on the extraction type specified in the event.
-
-#     This function calculates a range of dates ('pd.DatetimeIndex') based on the information provided
-#     in the input event and the extraction type. It supports full period extractions, incremental extractions,
-#     and full loads for PostgreSQL databases.
-
-#     Args:
-#         event (Dict[str, Any]): Dictionary containing the event parameters.
-#         con (Optional[boto3.client], optional): Optional database connection.
-#             Required for PostgreSQL queries during full loads. Defaults to None.
-
-#     Returns:
-#         Tuple[pd.DatetimeIndex, str]:
-#             - 'dates' (pd.DatetimeIndex): Calculated date range.
-#             - 'date_end' (str): Calculated or extracted end date.
-#     Raises:
-#         ValueError: If input event does not match the accepted pattern for the extraction process.
-#     """
-#     date_start = event["date_start"]
-#     date_end = event["date_end"]
-#     extraction_type = event["extraction_type"]
-#     reference = event["reference"]
-#     if date_start != "" and date_end != "" and extraction_type == "full_period":
-#         date_start = datetime.strptime(date_start, "%Y-%m-%d")
-#         date_end = datetime.strptime(date_end, "%Y-%m-%d")
-#         dates = pd.date_range(start=date_start, end=date_end, freq="D")
-#     elif extraction_type == "incremental":
-#         # Date of last execution until D-1
-#         date_end = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
-#         last_extraction_date = event["last_extraction_date"]
-#         date_start = datetime.strptime(last_extraction_date, "%Y-%m-%d") + timedelta(
-#             days=1
-#         )
-#         if date_start == date_end:
-#             dates = pd.DatetimeIndex([])
-#         else:
-#             dates = pd.date_range(start=date_start, end=date_end, freq="D")
-#     # Process just for postegresql database
-#     elif extraction_type == "full_load" and reference == "postgresql":
-#         query_date = func_db.generate_query(
-#             event["table_name"], extraction_type, event["column_updated"]
-#         )
-#         df_date = func_db.connection_query_postgresql(con, query_date)
-#         date_end = str(df_date["max_timestamp"].iloc[0].date())
-#         date_start = str(df_date["min_timestamp"].iloc[0].date())
-#         dates = pd.date_range(start=date_start, end=date_end, freq="D")
-#     else:
-#         logger.info(
-#             "Input event does not match the accepted pattern for the extraction process. Event: %s",
-#             event,
-#         )
-#         raise ValueError(
-#             f"Input event does not match the accepted pattern for the extraction process. Event: {event}"
-#         )
-#     return dates, date_end
-
-def create_dtype_from_mssql(connection_parameters, table_name):
-
-    logger.info(f"Tipagem de dados. Info: {table_name}")
-
-    con = pyodbc.connect(**connection_parameters)
     try:
-        parts = table_name.split('.')
-
-        # A primeira parte é o esquema (sch) e a segunda é a tabela (tbl)
-        sch = parts[0]  
-        tbl = parts[1]  
-
-        query_schema = f"""
-            SELECT COLUMN_NAME, DATA_TYPE
-            FROM INFORMATION_SCHEMA.COLUMNS
-            WHERE TABLE_NAME = '{tbl}'
-            AND TABLE_SCHEMA = '{sch}';
-                        """
-
-        mssql_to_athena_dtype = {
-            # Tipos Numéricos
-            'smallint': 'smallint',              # Inteiro pequeno (2 bytes)
-            'int': 'int',                    # Inteiro (4 bytes)
-            'bigint': 'bigint',                  # Inteiro grande (8 bytes)
-            'real': 'real',                     # Ponto flutuante de precisão simples
-            'float': 'float',        # Ponto flutuante de precisão dupla
-            'numeric': 'decimal',                # Números decimais com precisão arbitrária
-            'decimal': 'decimal',                # Decimais
-    
-            # Tipos de Texto
-            'nvarchar': 'string',       # Varchar
-            'varchar': 'string',                 # Varchar
-            'text': 'string',                    # Texto
-            'char': 'char',                 # Char fixo
-
-            # Tipos de Data/Hora
-            #'date': 'date',                      # Data (sem hora)
-            'date': 'timestamp', #coloquei esse mapeamento, pois date estava dando erro. Tenho que testar com esse tipo para ver se para o erro
-            'time': 'time',                      # Hora (sem data)
-            'datetime': 'timestamp',            # Data e hora (precisão de milissegundos)
-            'smalldatetime': 'timestamp',  # Data e hora com precisão de minutos (sem frações de segundo)
-            'datetime2': 'timestamp' ,  # Data e hora com precisão ajustável
-            'int96': 'timestamp',
-    
-            # Tipos Booleanos
-            'bit': 'boolean',                # Booleano
-
-            # Tipos de Dados JSON
-            'json': 'string',                      # JSON
-        }
-
-        df_schema = wr.sqlserver.read_sql_query(sql = query_schema, con = con)
-  
-        con.close()
-  
-    except Exception as e:
-        logger.error("Erro creating dtype:", e)
-        con.close()
+        get_secret_value_response = client.get_secret_value(
+            SecretId=secret_name
+        )
+    except ClientError as e:
         raise e
 
-    df_dict = df_schema.to_dict(orient='records')
+    secret = get_secret_value_response['SecretString']
 
-    logger.info(f"Schema original. Info: {df_dict}")
+    return secret
 
-    # Criar o dicionário dtype a partir do schema do banco de dados
-    dtype = {row['COLUMN_NAME']: mssql_to_athena_dtype.get(row['DATA_TYPE'], 'string') for index, row in df_schema.iterrows()}
+# --------------------------------------------
+# 1. Função que mapeia tipos e corrige binários
+# --------------------------------------------
 
-    # Exibir o dtype detectado para verificação
-    logger.info(f"Schema pos tipagem. Info: {dtype}")
- 
-    return dtype
+        
+
+def prepare_for_athena_parquet(df: pd.DataFrame, col_types_mssql: dict, mssql_to_athena_dtype: dict):
+    """
+    Corrige colunas binárias (varbinary), aplica os mapeamentos de tipos MSSQL → Athena
+    e retorna o DataFrame tratado + dicionário de tipos para uso no AWS Wrangler (dtype).
+    """
+    df_corrigido = df.copy()
+    dtype_dict = {}
+
+    for col in df_corrigido.columns:
+        mssql_type = col_types_mssql.get(col, 'varchar').lower()  # fallback em 'varchar'
+        athena_type = mssql_to_athena_dtype.get(mssql_type, 'string')  # fallback em 'string'
+
+        # Corrige colunas binárias
+        if mssql_type == 'varbinary':
+            df_corrigido[col] = df_corrigido[col].apply(
+                lambda x: base64.b64encode(x).decode('utf-8') if isinstance(x, (bytes, bytearray)) else x
+            )
+
+        dtype_dict[col] = athena_type
+
+    return df_corrigido, dtype_dict
+
+
+
+# --------------------------------------------
+# 2. Função que extrai os tipos da tabela
+# --------------------------------------------
+
+def create_dtype_from_mssql(connection_parameters, table_name):
+    logger.info(f"Tipagem de dados. Info: {table_name}")
+    con = pyodbc.connect(**connection_parameters)
+    schema, table = table_name.split('.')
+
+    query_schema = f"""
+        SELECT COLUMN_NAME, DATA_TYPE
+        FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_NAME = '{table}'
+        AND TABLE_SCHEMA = '{schema}'
+        UNION
+        SELECT 'reference_date' AS COLUMN_NAME, 'datetime' as DATA_TYPE;
+    """
+
+    mssql_to_athena_dtype = {
+        'smallint': 'smallint',
+        'integer': 'int',
+        'int': 'int',
+        'bigint': 'bigint',
+        'real': 'float',
+        'double precision': 'float',
+        'numeric': 'float',
+        'decimal': 'float',
+        'array': 'array',
+        'character varying': 'string',
+        'varchar': 'string',
+        'nvarchar': 'string',
+        'text': 'string',
+        'character': 'char',
+        'date': 'date',
+        'time': 'time',
+        'timestamp': 'timestamp',
+        'datetime': 'timestamp',
+        'datetime2': 'timestamp',
+        'timestamp without time zone': 'timestamp',
+        'timestamp with time zone': 'timestamp with time zone',
+        'interval': 'interval',
+        'boolean': 'boolean',
+        'bytea': 'binary',
+        'varbinary': 'binary',
+        'json': 'string',
+        'jsonb': 'string',
+        'point': 'string',
+        'polygon': 'string',
+        'line': 'string',
+        'circle': 'string',
+        'uuid': 'string',
+        'money': 'float',
+        'bit': 'string',
+        'uniqueidentifier': 'string'
+    }
+
+    df_schema = wr.sqlserver.read_sql_query(query_schema, con=con)
+    con.close()
+
+    tipos_mssql = dict(zip(df_schema['COLUMN_NAME'], df_schema['DATA_TYPE']))
+    return tipos_mssql, mssql_to_athena_dtype
+
+
+# --------------------------------------------
+# 3. Função final para exportar
+# --------------------------------------------
+
 
 def write_data_to_s3(df, path, dtype, erro_path=None):
+    print(f"dentro da função de escrita no s3 {path}")
     """Função para escrita de dados no s3 forçando a tipagem de dados de acordo
     com a fonte de dados mssql
 
@@ -433,18 +263,20 @@ def write_data_to_s3(df, path, dtype, erro_path=None):
         wr.s3.to_parquet(
             df=df,
             path=path,
-            mode='append',
             dataset=True,
-            dtype=dtype
+            compression='snappy',
+            dtype=dtype  # <- 100% compatível agora
         )
+        return path
 
     except Exception as e:
         logger.error(f"Erro ao salvar com dtype fornecido. Tentando com dtype convertido para string. Erro: {e}")
-
+ 
         df = df.astype(str)
         wr.s3.to_parquet(
             df=df,
             path=erro_path,
-            mode='append',
-            dataset=True
+            dataset=True,
+            mode='append'
         )
+        return erro_path
