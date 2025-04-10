@@ -36,6 +36,14 @@ data "aws_ssm_parameter" "ssm_param_raw_bucket_name"{
   name = "/${module.workspace.environment}/raw-bucket/name"
 } 
 
+data "aws_ssm_parameter" "ssm_dynamodb_config_table_name" {
+  name  = "/${module.workspace.environment}/dynamodb-${var.dynamodb_table_name}/name"
+ }
+
+data "aws_ssm_parameter" "ssm_dynamodb_config_table_arn" {
+  name  = "/${module.workspace.environment}/dynamodb-${var.dynamodb_table_name}/arn"
+ }
+
 
 resource "aws_glue_catalog_database" "bravium_cleaned_database" {
   name = "bravium_cleaned_${module.workspace.environment}"
@@ -60,8 +68,8 @@ resource "aws_glue_job" "bravium_glue_job_raw_to_cleaned" {
 
   default_arguments = merge(
     {
-    "--source_bucket_name"              = "${var.source_bucket_name}",
-    "--destination_bucket_name"         = "${var.destination_bucket_name}",
+    "--source_bucket_name"              = "${data.aws_ssm_parameter.ssm_param_raw_bucket_name.value}",
+    "--destination_bucket_name"         =  "${data.aws_ssm_parameter.ssm_param_cleaned_bucket_name.value}",
     },
   )
   description             = "${var.description_raw_to_cleaned}"

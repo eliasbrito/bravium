@@ -178,3 +178,9 @@ variable "destination_bucket_name" {
   description = "Destination bucket name"
   default     = ""
 }
+
+variable dynamodb_table_name {
+  description = "Table name"
+  type        = string
+  default     = "config-ingestion-tables"
+}
