@@ -33,7 +33,6 @@ input_step_function = getResolvedOptions(sys.argv, ['input'])
 input_data_dict = json.loads(input_step_function['input'])[0]
 
 # Get parameters from stepfunctions
-database = input_data_dict.get("database")
 table_name = input_data_dict.get("table_name")
 source_file_path = input_data_dict.get("file_path")
 extraction_type = input_data_dict.get("extraction_type")
@@ -73,7 +72,7 @@ df = df.withColumn(new_colun_day, date_format(col(date_colum_reference), "dd"))
 
 df = df.repartition(new_colun_year, new_colun_month, new_colun_day)
 
-df.write.parquet(f"{destination_bucket_path}/{database}/{table_name_on_catalog}/", 
+df.write.parquet(f"{destination_bucket_path}/{cleaned_database_name}/{table_name_on_catalog}/", 
     mode="overwrite", 
     partitionBy=[new_colun_year, new_colun_month, new_colun_day],
     compression="snappy"
