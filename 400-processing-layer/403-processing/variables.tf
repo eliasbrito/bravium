@@ -8,25 +8,25 @@ variable "aws_region" {
 variable "name_raw_to_cleaned" {
   description = "Job name"
   type        = string
-  default     = "raw-to-cleaned"
+  default     = "bravium-raw-to-cleaned"
 }
 
 variable "name_cleaned_to_curated" {
   description = "Job name"
   type        = string
-  default     = "cleaned-to-curated"
+  default     = "bravium-cleaned-to-curated"
 }
 
 variable "number_of_workers_raw_to_cleaned" {
   type        = number
   description = "The number of workers of a defined `worker_type` that are allocated when a job runs."
-  default     = 5
+  default     = 2
 }
 
 variable "number_of_workers_cleaned_to_curated" {
   type        = number
   description = "The number of workers of a defined `worker_type` that are allocated when a job runs."
-  default     = 5
+  default     = 2
 }
 
 variable "script_location_s3_raw_to_cleaned" {
@@ -44,13 +44,13 @@ variable "script_location_s3_cleaned_to_curated" {
 variable "script_file_name_raw_to_cleaned" {
   description = "Script file name raw to cleaned"
   type        = string
-  default     = "script_job_raw_to_cleaned.py"
+  default     = "bravium_job_raw_to_cleaned.py"
 }
 
 variable "script_file_name_cleaned_to_curated" {
   description = "Script file name cleaned to curated"
   type        = string
-  default     = "script_job_cleaned_to_curated.py"
+  default     = "bravium_job_cleaned_to_curated.py"
 }
 
 variable "arguments_raw_to_cleaned" {
@@ -119,12 +119,12 @@ variable "max_retries_raw_to_cleaned" {
 
 variable "timeout_cleaned_to_curated" {
   description = "The job timeout in minutes"
-  default     = 2880
+  default     = 1440
 }
 
 variable "timeout_raw_to_cleaned" {
   description = "The job timeout in minutes"
-  default     = 2880
+  default     = 1440
 }
 
 variable "max_concurrent_cleaned_to_curated" {
@@ -137,15 +137,15 @@ variable "max_concurrent_raw_to_cleaned" {
   default     = 1
 }
 
-variable "extra_py_files_raw_to_cleaned" {
-  description = "The Amazon S3 paths for additional module with the functions used"
-  default     = ["src/functions/functions_raw_to_cleaned.py"]
-}
+# variable "extra_py_files_raw_to_cleaned" {
+#   description = "The Amazon S3 paths for additional module with the functions used"
+#   default     = ["src/functions/bravium_job_raw_to_cleaned.py"]
+# }
 
-variable "extra_py_files_cleaned_to_curated" {
-  description = "The Amazon S3 paths for additional module with the functions used"
-  default     = ["src/functions/functions_cleaned_to_curated.py"]
-}
+# variable "extra_py_files_cleaned_to_curated" {
+#   description = "The Amazon S3 paths for additional module with the functions used"
+#   default     = ["src/functions/bravium_job_cleaned_to_curated.py"]
+# }
 
 variable "parameter_iceberg_cleaned_to_curated" {
   description = "Job parameter iceberg"
@@ -155,4 +155,26 @@ variable "parameter_iceberg_cleaned_to_curated" {
 variable "parameter_conf_cleaned_to_curated" {
   description = "Job parameter conf"
   default     = "spark.sql.extensions=org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions --conf spark.sql.catalog.glue_catalog=org.apache.iceberg.spark.SparkCatalog --conf spark.sql.catalog.glue_catalog.warehouse=s3://"
+}
+
+
+variable "role_glue_job_arn" {
+  description = "Glue job role arn"
+  default     = ""
+}
+
+
+variable "support_bucket_name" {
+  description = "Support bucket name"
+  default     = ""
+}
+
+variable "source_bucket_name" {
+  description = "Source bucket name"
+  default     = ""
+}
+
+variable "destination_bucket_name" {
+  description = "Destination bucket name"
+  default     = ""
 }
