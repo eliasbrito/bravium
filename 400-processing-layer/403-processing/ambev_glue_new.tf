@@ -3,7 +3,7 @@
 ######################################################################################################################
 resource "aws_glue_job" "glue_ambev_raw_to_cleaned" {
   name              = "${module.workspace.organization}-glue-ambev-raw-cleaned-${module.workspace.environment}"
-  role_arn          = aws_iam_role.raw_to_cleaned_job_role.arn
+  role_arn          = aws_iam_role.role_raw_to_cleaned.arn
   glue_version      = var.glue_version_ambev_raw_to_cleaned
   number_of_workers = var.number_of_workers_ambev_raw_to_cleaned
   worker_type       = var.worker_type_ambev_raw_to_cleaned
