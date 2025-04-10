@@ -61,7 +61,12 @@ resource "aws_iam_policy" "policy_raw_to_cleaned" {
             "arn:aws:logs:*:*:/aws-glue/*"
           ]
        },
-      {
+       {
+         "Effect": "Allow",
+         "Action": "dynamodb:Scan",
+         "Resource": "${data.aws_ssm_parameter.ssm_dynamodb_config_table_arn.value}"
+       },
+       {
         Effect = "Allow",
         Action = [
             "glue:CreateTable",
