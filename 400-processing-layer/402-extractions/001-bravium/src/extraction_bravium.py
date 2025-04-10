@@ -15,10 +15,10 @@ from botocore.exceptions import ClientError
 # BIBLIOTECAS PRÓPRIAS
 import functions_helps as func_help
 
-region_name = os.environ['REGION']
 raw_bucket_name = os.environ['INGESTION_BUCKET_NAME']
 brt = pytz.timezone('America/Sao_Paulo')
 DYNAMO_TABLE_NAME_CONFIG_INGESTION = os.environ["DYNAMO_TABLE_NAME_CONFIG_INGESTION"]
+region_name = os.environ['REGION']
 
 # Basic logging configuration
 logger = logging.getLogger()
@@ -51,6 +51,7 @@ def incremental_extraction(execution_date, last_date_time, connection_parameters
           Já a Bravium precisa trazer desde a última execução (last_inserted_date ou last_updated_date), o que deve ocorrer a cada 30 minutos
         """
         
+        chunk_size_int = int(chunk_size)
         brt = pytz.timezone('America/Sao_Paulo')
         new_last_date_time = datetime.strptime(last_date_time, '%Y-%m-%d %H:%M:%S')
 
@@ -95,7 +96,7 @@ def incremental_extraction(execution_date, last_date_time, connection_parameters
 
         is_empty = True
 
-        dfi = wr.sqlserver.read_sql_query(sql=query, con=con, chunksize=500000)
+        dfi = wr.sqlserver.read_sql_query(sql=query, con=con, chunksize=chunk_size_int)
 
         for df in dfi:
             if not df.empty:
@@ -138,6 +139,8 @@ def incremental_extraction(execution_date, last_date_time, connection_parameters
                 banco,
                 execution_date_time, 
                 new_last_date_time,
+                dtini,
+                dtfim,
                 "incremental",
                 util_path
             )
@@ -158,52 +161,27 @@ def incremental_extraction(execution_date, last_date_time, connection_parameters
 
 def lambda_handler(event, context):
 
+
     
-    #raw_bucket_name = event['RAW_BUCKET_NAME']
-
-    # # Load variables values from dynamo / step functions
-    # secret_name =  event['secrets_value_name'] # os.environ['SECRET_NAME']
-    # source_name = event['database'].upper() #os.environ['SOURCE_NAME'].upper()
-
-    # input_execution_date = event['last_execution_date']
-    # table_name = event['owner'] + "." + event['table_name'] 
-    # #database = event['database']
-    # table = event['table_name']
-    # owner = event['owner']
-    # table_reference = owner + '.' + table
-    # columns = event["column_updated"]
-    # if len(columns) > 0:
-    #     column_insert = columns[0]
-    # if len(columns) > 1:
-    #     column_update = columns[1]
-    # dtini = event['date_start']
-    # dtfim = event['date_end']
-    # print(f"dtini={dtini}, dtfim={dtfim}")
-    # last_date_time = event['last_extraction_date']
-    # extraction_type = event['extraction_type']
-    # chunk_size =  event['chunk_size']
     try:
-        step_functions = boto3.client('stepfunctions')
-        input_step = json.loads(os.environ.get('INPUT'))
-        
-        secret_name =  input_step['secrets_value_name'] # os.environ['SECRET_NAME']
-        source_name = input_step['database'].upper() #os.environ['SOURCE_NAME'].upper()
+        secret_name =  event['secrets_value_name'] # os.environ['SECRET_NAME']
+        source_name = event['database'].upper() #os.environ['SOURCE_NAME'].upper()
 
-        table_name = input_step['owner'] + "." + input_step['table_name'] 
-        input_execution_date = input_step['last_execution_date']
-        columns = input_step["column_updated"]
+        table_name = event['owner'] + "." + event['table_name'] 
+        input_execution_date = event['last_execution_date']
+        columns = event["column_updated"]
         column_insert = None
         column_update = None
         if len(columns) > 0:
             column_insert = columns[0]
         if len(columns) > 1:
             column_update = columns[1]
-        dtini = input_step['date_start']
-        dtfim = input_step['date_end']
-        last_date_time = input_step['last_extraction_date']
-        extraction_type = input_step['extraction_type']
-        chunk_size =  input_step['chunk_size']
-        extraction_period = input_step['extraction_period']
+        dtini = event['date_start']
+        dtfim = event['date_end']
+        last_date_time = event['last_extraction_date']
+        extraction_type = event['extraction_type']
+        extraction_period = event['extraction_period']
+        chunk_size =  event['chunk_size']
         
         # get secrets
         secret = func_help.get_secret(region_name, secret_name)
@@ -223,7 +201,7 @@ def lambda_handler(event, context):
             input_execution_date = datetime.now() 
     
         if extraction_type == "incremental":
-            result = incremental_extraction(input_execution_date,last_date_time,connection_parameters,table_name,column_insert, column_update,raw_bucket_name,source_name,dtini, dtfim, region_name,chunk_size)
+            result = incremental_extraction(input_execution_date,last_date_time,connection_parameters,table_name,column_insert, column_update,raw_bucket_name,source_name,dtini, dtfim, region_name,chunk_size, extraction_period)
         
         result = {
             "status": "success",
@@ -231,6 +209,6 @@ def lambda_handler(event, context):
         }
         return result 
     except Exception as e:
-        print(e)
+        print(f"erro aqui {e}")
         logger.error("Error job execution:", e)
 

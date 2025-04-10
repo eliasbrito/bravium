@@ -60,7 +60,22 @@ resource "aws_iam_policy" "policy_raw_to_cleaned" {
          Resource = [
             "arn:aws:logs:*:*:/aws-glue/*"
           ]
-       }
+       },
+      {
+        Effect = "Allow",
+        Action = [
+            "glue:CreateTable",
+            "glue:GetTable",
+            "glue:UpdateTable",
+            "glue:GetDatabase",
+            "glue:GetTables",
+        ],
+        Resource = [
+            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:database/${aws_glue_catalog_database.bravium_cleaned_database.name}",
+            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:catalog",
+            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/${aws_glue_catalog_database.bravium_cleaned_database.name}/*"
+        ]
+      }
     ]
   })
 }
@@ -155,9 +170,9 @@ resource "aws_iam_policy" "policy_cleaned_to_curated" {
             "glue:GetTables",
         ],
         Resource = [
-            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:database/${data.aws_ssm_parameter.ssm_param_curated_database_name.value}",
+            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:database/${aws_glue_catalog_database.bravium_curated_database.name}",
             "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:catalog",
-            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/${data.aws_ssm_parameter.ssm_param_curated_database_name.value}/<table_name>"
+            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/${aws_glue_catalog_database.bravium_curated_database.name}/*"
         ]
       },
       {

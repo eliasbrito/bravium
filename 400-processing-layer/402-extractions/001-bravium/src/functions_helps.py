@@ -41,25 +41,35 @@ def calculate_load_period(dtini, dtfim, last_extracion_date, database):
         brt = pytz.timezone('America/Sao_Paulo')
         exec_date_time = datetime.now(brt)
 
-        if (dtini is None or not dtini) and  (dtfim is None or not dtfim):
-            if database == "AMBEV":
-                # Convert to datetime
-                dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
-                dtini = dtini - pd.DateOffset(months=2)
-            else:
-                dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
+# esta parte está comentada por que era para levar em consideração a data de início e fim do dynamo como parâmetro, mas por hora mudamos de ideia e será apenas uma referência
+        # if (dtini is None or not dtini) and  (dtfim is None or not dtfim):
+        #     if database == "AMBEV":
+        #         # Convert to datetime
+        #         dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
+        #         dtini = dtini - pd.DateOffset(months=2)
+        #     else:
+        #         dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
 
-            dtfim = exec_date_time
-        elif (dtini is not None and dtini != "") and  (dtfim is None or not dtfim):
-            dtfim = exec_date_time
-        elif (dtini is None or not dtini) and  (dtfim is not None and dtfim != ""):
-            if database == "AMBEV":
-                # Convert to datetime
-                dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
-                dtini = dtini - pd.DateOffset(months=2)
-            else:
-                dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
+        #     dtfim = exec_date_time
+        # elif (dtini is not None and dtini != "") and  (dtfim is None or not dtfim):
+        #     dtfim = exec_date_time
+        # elif (dtini is None or not dtini) and  (dtfim is not None and dtfim != ""):
+        #     if database == "AMBEV":
+        #         # Convert to datetime
+        #         dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
+        #         dtini = dtini - pd.DateOffset(months=2)
+        #     else:
+        #         dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
             
+        if database == "AMBEV":
+           # Convert to datetime
+           dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
+           dtini = dtini - pd.DateOffset(months=2)
+        else:
+            dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")     
+        
+        dtfim = exec_date_time
+      
         dtini = dtini.strftime("%Y-%m-%d %H:%M:%S")
         dtfim = dtfim.strftime("%Y-%m-%d %H:%M:%S")
 
@@ -73,6 +83,8 @@ def update_item_dynamodb_processed(
     database: str,
     execution_date: str,
     extraction_date: str,
+    dtini: str,
+    dtfim: str,
     extraction_type: str,
     file_path: str
 ):
@@ -84,7 +96,9 @@ def update_item_dynamodb_processed(
         if extraction_type in ["full"]:
             fields_to_update["date_start"] = ""
             fields_to_update["date_end"] = ""
-       
+        else:
+            fields_to_update["date_start"] = dtini
+            fields_to_update["date_end"] = dtfim
         # Dynamic construction of the update expression
         update_expression = "SET "
         expression_attribute_values = {}

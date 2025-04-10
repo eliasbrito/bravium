@@ -41,7 +41,7 @@ def full_load_extraction(connection_parameters, table_name, raw_bucket_name, sou
     Returns:
         _type_: Dicionário com informações de sucesso para o ECS e Stepfunctions poderem finalizar com sucesso
     """
-
+    chunk_size_int = int(chunk_size)
     try:
         brt = pytz.timezone('America/Sao_Paulo')
 
@@ -56,7 +56,7 @@ def full_load_extraction(connection_parameters, table_name, raw_bucket_name, sou
         """
         logger.info(f"Iniciando leitura de dados: {table_name} ")
 
-        dfi = wr.sqlserver.read_sql_query(sql=query, con=con, chunksize=500000)
+        dfi = wr.sqlserver.read_sql_query(sql=query, con=con, chunksize=chunk_size_int)
 
         for df in dfi:
             if not df.empty:
@@ -83,14 +83,15 @@ def full_load_extraction(connection_parameters, table_name, raw_bucket_name, sou
         execution_date_time = exec_date_time.strftime('%Y-%m-%d %H:%M:%S')
         dynamodb_client = boto3.client("dynamodb", region_name=region_name)
         
-        
         func_help.update_item_dynamodb_processed(
             DYNAMO_TABLE_NAME_CONFIG_INGESTION,
                 dynamodb_client,
                 tabela,
                 banco,
                 execution_date_time, 
-                execution_date_time, # <-- Tabela full é a data de execução para tudo.
+                execution_date_time,
+                "",
+                "", 
                 "full",
                 util_path
             )
@@ -142,6 +143,7 @@ def incremental_extraction(execution_date, last_date_time, connection_parameters
 
         dtini, dtfim = func_help.calculate_load_period(dtini, dtfim, last_date_time, source_name)
         
+        chunk_size_int = int(chunk_size)
         # Verificar se column_update existe e montar a query dinamicamente
         if column_update:  # Se column_update tem valor, então pode ser usada na WHERE e ORDER BY
             query = f"""
@@ -181,7 +183,7 @@ def incremental_extraction(execution_date, last_date_time, connection_parameters
 
         is_empty = True
 
-        dfi = wr.sqlserver.read_sql_query(sql=query, con=con, chunksize=500000)
+        dfi = wr.sqlserver.read_sql_query(sql=query, con=con, chunksize=chunk_size_int)
 
         for df in dfi:
             if not df.empty:
@@ -224,6 +226,8 @@ def incremental_extraction(execution_date, last_date_time, connection_parameters
                 banco,
                 execution_date_time, 
                 new_last_date_time,
+                dtini,
+                dtfim,
                 "incremental",
                 util_path
             )
