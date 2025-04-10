@@ -33,3 +33,16 @@ run_local_glue:
 		-p 18080:18080 \
 		--name glue_pyspark \
 		amazon/aws-glue-libs:glue_libs_4.0.0_image_01 pyspark
+
+run_local_glue_new:
+	docker run -it \
+		-v $$(pwd):/home/glue_user/workspace/ \
+		-v $$HOME/.aws:/home/glue_user/.aws \
+		-e AWS_PROFILE=default \
+		-e DISABLE_SSL=true \
+		-e DATALAKE_FORMATS=iceberg \
+		--rm \
+		-p 4040:4040 \
+		-p 18080:18080 \
+		--name glue_pyspark \
+		amazon/aws-glue-libs:5.0.2 pyspark
