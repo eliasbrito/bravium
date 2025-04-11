@@ -18,8 +18,9 @@ resource "aws_glue_job" "glue_ambev_raw_to_cleaned" {
     "--conf"                    = "spark.sql.extensions=org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions --conf spark.sql.catalog.glue_catalog=org.apache.iceberg.spark.SparkCatalog --conf spark.sql.catalog.glue_catalog.warehouse=s3://${data.aws_ssm_parameter.ssm_param_cleaned_bucket_name.value}",
     "--datalake-formats"        = "iceberg",
     "--job-language"            = "${var.arguments_ambev_raw_to_cleaned["job_language"]}",
-    "--enable-job-insights"     = "${var.arguments_ambev_raw_to_cleaned["enable_job_insights"]}"
-    "--cleaned_database_name"    = "${aws_glue_catalog_database.ambev_cleaned_database.name}"
+    "--enable-job-insights"     = "${var.arguments_ambev_raw_to_cleaned["enable_job_insights"]}",
+    "--cleaned_database_name"    = "${aws_glue_catalog_database.ambev_cleaned_database.name}",
+    "--dynamodb_table_name"       = "${data.aws_ssm_parameter.ssm_dynamodb_config_table_name.value}"
   }
 
   description = var.description_ambev_raw_to_cleaned

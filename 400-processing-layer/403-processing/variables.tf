@@ -201,13 +201,13 @@ variable "script_location_s3_ambev_cleaned_to_curated" {
 variable "script_file_name_ambev_raw_to_cleaned" {
   description = "Script file name raw to cleaned"
   type        = string
-  default     = "script_job_ambev_raw_to_cleaned.py"
+  default     = "ambev_job_raw_to_cleaned.py"
 }
 
 variable "script_file_name_ambev_cleaned_to_curated" {
   description = "Script file name cleaned to curated"
   type        = string
-  default     = "script_job_ambev_cleaned_to_curated.py"
+  default     = "ambev_job_cleaned_to_curated.py"
 }
 
 variable "arguments_ambev_raw_to_cleaned" {
