@@ -69,7 +69,11 @@ resource "aws_glue_job" "bravium_glue_job_raw_to_cleaned" {
   default_arguments = merge(
     {
     "--source_bucket_name"              = "${data.aws_ssm_parameter.ssm_param_raw_bucket_name.value}",
-    "--destination_bucket_name"         =  "${data.aws_ssm_parameter.ssm_param_cleaned_bucket_name.value}",
+    "--destination_bucket_name"         = "${data.aws_ssm_parameter.ssm_param_cleaned_bucket_name.value}",
+    "--region_name"                     = "${var.aws_region}",
+    "--dynamo_table_name"               = "${data.aws_ssm_parameter.ssm_dynamodb_config_table_name.value}",
+    "--cleaned_database"                = "${aws_glue_catalog_database.bravium_cleaned_database.name}",
+    "--datalake-formats"                = "iceberg", # <-- Necessário para rodar iceberg
     },
   )
   description             = "${var.description_raw_to_cleaned}"
@@ -102,8 +106,13 @@ resource "aws_glue_job" "bravium_glue_job_cleaned_to_curated" {
 
   default_arguments = merge(
     {
-    "--source_bucket_name"              = "${var.source_bucket_name}",
-    "--destination_bucket_name"         = "${var.destination_bucket_name}",
+    "--source_bucket_name"              = "${data.aws_ssm_parameter.ssm_param_cleaned_bucket_name.value}",
+    "--destination_bucket_name"         = "${data.aws_ssm_parameter.ssm_param_curated_bucket_name.value}",
+    "--region_name"                     = "${var.aws_region}",
+    "--dynamo_table_name"               = "${data.aws_ssm_parameter.ssm_dynamodb_config_table_name.value}",
+    "--cleaned_database"                = "${aws_glue_catalog_database.bravium_cleaned_database.name}",
+    "--curated_database"                = "${aws_glue_catalog_database.bravium_curated_database.name}",
+    "--datalake-formats"                = "iceberg", # <-- Necessário para rodar iceberg
     },
   )
   description             = "${var.description_cleaned_to_curated}"

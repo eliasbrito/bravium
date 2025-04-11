@@ -40,6 +40,7 @@ resource "aws_iam_policy" "policy_raw_to_cleaned" {
       },
       {
         Action = [
+            "s3:GetObject", # <-- Preciso desta permissão para ler os metadados do Iceberg
             "s3:PutObject",
             "s3:ListBucket",
             "s3:DeleteObject"
@@ -126,6 +127,8 @@ resource "aws_iam_policy" "policy_cleaned_to_curated" {
         Resource = [
             "${data.aws_ssm_parameter.ssm_param_cleaned_bucket.value}",
             "${data.aws_ssm_parameter.ssm_param_cleaned_bucket.value}/*",
+            "${data.aws_ssm_parameter.ssm_param_curated_bucket.value}",
+            "${data.aws_ssm_parameter.ssm_param_curated_bucket.value}/*",
             "${data.aws_ssm_parameter.ssm_param_support_bucket.value}",
             "${data.aws_ssm_parameter.ssm_param_support_bucket.value}/*"
         ]
@@ -141,6 +144,8 @@ resource "aws_iam_policy" "policy_cleaned_to_curated" {
         Resource = [
             "${data.aws_ssm_parameter.ssm_param_curated_bucket.value}",
             "${data.aws_ssm_parameter.ssm_param_curated_bucket.value}/*",
+            "${data.aws_ssm_parameter.ssm_param_cleaned_bucket.value}",
+            "${data.aws_ssm_parameter.ssm_param_cleaned_bucket.value}/*",
             "${data.aws_ssm_parameter.ssm_param_support_bucket.value}",
             "${data.aws_ssm_parameter.ssm_param_support_bucket.value}/*"
         ]
@@ -166,6 +171,11 @@ resource "aws_iam_policy" "policy_cleaned_to_curated" {
           ]
        },
        {
+         "Effect": "Allow",
+         "Action": "dynamodb:Scan",
+         "Resource": "${data.aws_ssm_parameter.ssm_dynamodb_config_table_arn.value}"
+       },
+       {
         Effect = "Allow",
         Action = [
             "glue:CreateTable",
@@ -177,7 +187,9 @@ resource "aws_iam_policy" "policy_cleaned_to_curated" {
         Resource = [
             "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:database/${aws_glue_catalog_database.bravium_curated_database.name}",
             "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:catalog",
-            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/${aws_glue_catalog_database.bravium_curated_database.name}/*"
+            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/${aws_glue_catalog_database.bravium_curated_database.name}/*",
+            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:database/${aws_glue_catalog_database.bravium_cleaned_database.name}",
+            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/${aws_glue_catalog_database.bravium_cleaned_database.name}/*"
         ]
       },
       {

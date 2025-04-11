@@ -3,23 +3,27 @@ from awsglue.utils import getResolvedOptions
 from pyspark.context import SparkContext
 from pyspark.sql import SparkSession
 from awsglue.context import GlueContext
-# from iceberg_functions import get_schema_for_iceberg
 import boto3
+import json
+import re
+
 
 args = getResolvedOptions(sys.argv, ['source_bucket_name',
-                                     'destination_bucket_name'
+                                     'destination_bucket_name',
+                                     'region_name',
+                                     'dynamo_table_name',
+                                     'cleaned_database'
                                      ])
 
-source_bucket_name = f"s3://{args['destination_bucket_name']}"
-print(f"source bucket name = {source_bucket_name}")
+source_bucket_name = f"s3://{args['source_bucket_name']}"
 destination_bucket_path = f"s3://{args['destination_bucket_name']}"
-print(f"destination bucket name = {destination_bucket_path}")
+region = args['region_name']
+dynamo_table_name = args['dynamo_table_name']
+cleaned_database = args['cleaned_database']
 
 sc = SparkContext()
 glueContext = GlueContext(sc)
 spark = glueContext.spark_session
-
-destination_bucket_path = "s3://bravium-dl-cleaned-us-east-1-532931296774-dev"
 
 spark = SparkSession.builder \
     .config(f"spark.sql.catalog.glue_catalog", "org.apache.iceberg.spark.SparkCatalog") \
@@ -29,8 +33,8 @@ spark = SparkSession.builder \
     .getOrCreate()
     
 
-dynamodb = boto3.resource('dynamodb', region_name='us-east-1')
-tabela_dynamo = dynamodb.Table('bravium-dl-config-ingestion-tables-dev')
+dynamodb = boto3.resource('dynamodb', region_name=region)
+tabela_dynamo = dynamodb.Table(dynamo_table_name)
 
 # Função para varrer todos os itens da tabela (paginando se necessário)
 def ler_todos_os_itens(tabela_dynamo):
@@ -96,10 +100,16 @@ def upsert_data(df, database, table, primary_keys):
         FROM s
     """)
 
+def camel_to_snake(name):
+    # Adiciona underscore antes de letras maiúsculas -> exceto no começo
+    s1 = re.sub('(.)([A-Z][a-z]+)', r'\1_\2', name)
+    # Lida com casos como "PDVMes" -> "PDV_Mes"
+    s2 = re.sub('([a-z0-9])([A-Z])', r'\1_\2', s1)
+    return s2.lower()
 
 # Lê os itens da tabela Dynamo
 itens_dynamo = ler_todos_os_itens(tabela_dynamo)
-import json
+
 
 # Processa cada item
 for item in itens_dynamo:
@@ -110,9 +120,9 @@ for item in itens_dynamo:
 
     print(f"Primary keys para a tabela {item.get('table_name')}: {primary_keys}")
 
-    database = item['database']+"_silver_test"
+   # database = item['database']+"_silver_test"
     database_check = item['database'].upper()
-    table = item['table_name'].lower()
+    table = camel_to_snake(item['table_name'])
     extraction_type = item['extraction_type']
 
     print(f"Lendo arquivos do caminho: {caminho_s3}")
@@ -121,8 +131,8 @@ for item in itens_dynamo:
             df = spark.read.parquet(caminho_s3)
             df.show(5)  # ou faz o que quiser com o dataframe aqui
             iceberg_schema = get_schema_for_iceberg(df)
-            spark.sql(f"CREATE DATABASE IF NOT EXISTS glue_catalog.{database}")
-            create_iceberg_table_if_not_exists(database, table, iceberg_schema, destination_bucket_path)
-            upsert_data(df, database=database, table=table, primary_keys=primary_keys)
+            spark.sql(f"CREATE DATABASE IF NOT EXISTS glue_catalog.{cleaned_database}")
+            create_iceberg_table_if_not_exists(cleaned_database, table, iceberg_schema, destination_bucket_path)
+            upsert_data(df, database=cleaned_database, table=table, primary_keys=primary_keys)
     except Exception as e:
         print(f"Erro : {e}")
