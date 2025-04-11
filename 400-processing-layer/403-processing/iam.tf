@@ -64,7 +64,10 @@ resource "aws_iam_policy" "policy_raw_to_cleaned" {
        },
        {
          "Effect": "Allow",
-         "Action": "dynamodb:Scan",
+         "Action": [
+            "dynamodb:Scan",
+            "dynamodb:Query"
+          ]
          "Resource": "${data.aws_ssm_parameter.ssm_dynamodb_config_table_arn.value}"
        },
        {
