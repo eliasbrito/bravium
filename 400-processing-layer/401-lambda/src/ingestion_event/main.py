@@ -99,15 +99,22 @@ def lambda_handler(event, context):
     
     # Criando o evento para o processo de ingestão de dados
     ingestion_event = {
-        key: value
-        for key, value in {
-            "process_glue": glue_items,
-            "process_glue_iceberg": glue_iceberg_items,
-            "process_lambda": lambda_items,
-            "process_ecs": ecs_items
-        }.items()
-        if value  # Adiciona no evento apenas os serviços com itens
+        "process_glue": glue_items,
+        "process_glue_iceberg": glue_iceberg_items,
+        "process_lambda": lambda_items,
+        "process_ecs": ecs_items
     }
+
+    # ingestion_event = {
+    #     key: value
+    #     for key, value in {
+    #         "process_glue": glue_items,
+    #         "process_glue_iceberg": glue_iceberg_items,
+    #         "process_lambda": lambda_items,
+    #         "process_ecs": ecs_items
+    #     }.items()
+    #     if value  # Adiciona no evento apenas os serviços com itens
+    # }
     
     logger.info("Event for ingestion created based on Dynamodb parameters")
     return ingestion_event

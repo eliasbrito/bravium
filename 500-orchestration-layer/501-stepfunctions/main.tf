@@ -3,50 +3,25 @@
 ######################################################################################################################
 data "aws_caller_identity" "current" {}
 
-# data "aws_ssm_parameter" "raw_to_cleaned_job_name" {
-#   name            = "/${module.workspace.environment}/job-raw-to-cleaned/name"
-#   with_decryption = true
-# }
+data "aws_ssm_parameter" "bravium_raw_to_cleaned_job_name" {
+  name            = "/${module.workspace.environment}/bravium-job-raw-to-cleaned/name"
+  with_decryption = true
+}
 
-# data "aws_ssm_parameter" "raw_to_cleaned_job_arn" {
-#   name            = "/${module.workspace.environment}/job-raw-to-cleaned/arn"
-#   with_decryption = true
-# }
+data "aws_ssm_parameter" "bravium_raw_to_cleaned_job_arn" {
+  name            = "/${module.workspace.environment}/bravium-job-raw-to-cleaned/arn"
+  with_decryption = true
+}
 
-# data "aws_ssm_parameter" "cleaned_to_curated_job_name" {
-#   name            = "/${module.workspace.environment}/job-cleaned-to-curated/name"
-#   with_decryption = true
-# }
+data "aws_ssm_parameter" "bravium_cleaned_to_curated_job_name" {
+  name            = "/${module.workspace.environment}/bravium-job-cleaned-to-curated/name"
+  with_decryption = true
+}
 
-# data "aws_ssm_parameter" "cleaned_to_curated_job_arn" {
-#   name            = "/${module.workspace.environment}/job-cleaned-to-curated/arn"
-#   with_decryption = true
-# }
-
-# data "aws_ssm_parameter" "stepfunction_error_catch_topic" {
-#   name            = "/${module.workspace.environment}/stepfunction-error-catch-topic/arn"
-#   with_decryption = true
-# }
-
-# data "aws_ssm_parameter" "cleaned_crawler_name" {  
-#   name            = "/${module.workspace.environment}/cleaned-crawler/name"
-#   with_decryption = true
-# }
-
-# data "aws_ssm_parameter" "cleaned_crawler_arn" {  
-#   name            = "/${module.workspace.environment}/cleaned-crawler/arn"
-#   with_decryption = true
-# }
-
-# data "aws_ssm_parameter" "curated_crawler_name" {  
-#   name            = "/${module.workspace.environment}/curated-crawler/name"
-#   with_decryption = true
-# }
-
-# data "aws_ssm_parameter" "curated_crawler_arn" {  
-#   name            = "/${module.workspace.environment}/curated-crawler/arn"
-#   with_decryption = true
-# }
+data "aws_ssm_parameter" "bravium_cleaned_to_curated_job_arn" {
+  name            = "/${module.workspace.environment}/bravium-job-cleaned-to-curated/arn"
+  with_decryption = true
+}
 
 data "aws_ssm_parameter" "ssm_param_support_bucket"{
   name = "/${module.workspace.environment}/support-bucket/name"
@@ -61,11 +36,6 @@ data "aws_ssm_parameter" "extraction_bravium_lambda_function" {
   name            = "/${module.workspace.environment}/lambda-function-extraction-bravium/arn"
   with_decryption = true
  }
-
-# data "aws_ssm_parameter" "curated_database_name" {
-#   name            = "/${module.workspace.environment}/curated-database/name"
-#   with_decryption = true
-# }
 
 data "aws_ssm_parameter" "ssm_param_ecs_cluster" {
   name      =  "/${module.workspace.environment}/${var.ecs_cluster_name}/arn"
@@ -122,18 +92,20 @@ resource "aws_sfn_state_machine" "state_machine" {
   definition = jsonencode(
     {
     "Comment": "A description of my state machine",
+    "QueryLanguage": "JSONata",
     "StartAt": "Lambda Invoke",
     "States": {
       "Lambda Invoke": {
-        "Type": "Task",
-        "Resource": "arn:aws:states:::lambda:invoke",
-        "Output": "{% $states.result.Payload %}",
         "Arguments": {
           "FunctionName": "${data.aws_ssm_parameter.ingestion_event_lambda_function.value}:$LATEST",
           "Payload": "{% $states.input %}"
         },
+        "Next": "Parallel",
+        "Output": "{% $states.result.Payload %}",
+        "Resource": "arn:aws:states:::lambda:invoke",
         "Retry": [
           {
+            "BackoffRate": 2,
             "ErrorEquals": [
               "Lambda.ServiceException",
               "Lambda.AWSLambdaException",
@@ -141,21 +113,18 @@ resource "aws_sfn_state_machine" "state_machine" {
               "Lambda.TooManyRequestsException"
             ],
             "IntervalSeconds": 1,
-            "MaxAttempts": 3,
-            "BackoffRate": 2,
-            "JitterStrategy": "FULL"
+            "JitterStrategy": "FULL",
+            "MaxAttempts": 3
           }
         ],
-        "Next": "Parallel (1)"
+        "Type": "Task"
       },
-      "Parallel (1)": {
-        "Type": "Parallel",
+      "Parallel": {
         "Branches": [
           {
-            "StartAt": "Map",
+            "StartAt": "Bravium",
             "States": {
-              "Map": {
-                "Type": "Map",
+              "Bravium": {
                 "ItemProcessor": {
                   "ProcessorConfig": {
                     "Mode": "INLINE"
@@ -163,15 +132,15 @@ resource "aws_sfn_state_machine" "state_machine" {
                   "StartAt": "Lambda Bravium",
                   "States": {
                     "Lambda Bravium": {
-                      "Type": "Task",
-                      "Resource": "arn:aws:states:::lambda:invoke",
-                      "Output": "{% $states.result.Payload %}",
                       "Arguments": {
                         "FunctionName": "${data.aws_ssm_parameter.extraction_bravium_lambda_function.value}:$LATEST",
                         "Payload": "{% $states.input %}"
                       },
+                      "Output": "{% $states.result.Payload %}",
+                      "Resource": "arn:aws:states:::lambda:invoke",
                       "Retry": [
                         {
+                          "BackoffRate": 2,
                           "ErrorEquals": [
                             "Lambda.ServiceException",
                             "Lambda.AWSLambdaException",
@@ -179,18 +148,19 @@ resource "aws_sfn_state_machine" "state_machine" {
                             "Lambda.TooManyRequestsException"
                           ],
                           "IntervalSeconds": 1,
-                          "MaxAttempts": 3,
-                          "BackoffRate": 2,
-                          "JitterStrategy": "FULL"
+                          "JitterStrategy": "FULL",
+                          "MaxAttempts": 3
                         }
                       ],
+                      "Type": "Task",
                       "End": true
                     }
                   }
                 },
-                "End": true,
                 "Items": "{% ($states.input.process_lambda) %}",
-                "MaxConcurrency": 6
+                "MaxConcurrency": 6,
+                "Type": "Map",
+                "End": true
               }
             }
           },
@@ -198,20 +168,17 @@ resource "aws_sfn_state_machine" "state_machine" {
             "StartAt": "Ambev ou Bravium",
             "States": {
               "Ambev ou Bravium": {
-                "Type": "Map",
+                "End": true,
                 "ItemProcessor": {
                   "ProcessorConfig": {
                     "Mode": "INLINE"
                   },
-                  "StartAt": "ECS RunTask",
+                  "StartAt": "ECS Load Raw Layer",
                   "States": {
-                    "ECS RunTask": {
-                      "Type": "Task",
-                      "Resource": "arn:aws:states:::ecs:runTask.sync",
+                    "ECS Load Raw Layer": {
                       "Arguments": {
-                        "LaunchType": "FARGATE",
                         "Cluster": "${data.aws_ssm_parameter.ssm_param_ecs_cluster.value}",
-                        "TaskDefinition": "${data.aws_ssm_parameter.aws_ecs_task_definition.value}",
+                        "LaunchType": "FARGATE",
                         "NetworkConfiguration": {
                           "AwsvpcConfiguration": {
                             "AssignPublicIp": "ENABLED",
@@ -226,7 +193,6 @@ resource "aws_sfn_state_machine" "state_machine" {
                         "Overrides": {
                           "ContainerOverrides": [
                             {
-                              "Name": "${module.workspace.organization}-ecs-extraction-${module.workspace.environment}",
                               "Environment": [
                                 {
                                   "Name": "INPUT",
@@ -236,26 +202,46 @@ resource "aws_sfn_state_machine" "state_machine" {
                                   "Name": "TASK_TOKEN_ENV_VARIABLE",
                                   "Value": "{% $states.context.Task.Token %}"
                                 }
-                              ]
+                              ],
+                              "Name": "${module.workspace.organization}-ecs-extraction-${module.workspace.environment}"
                             }
                           ]
-                        }
+                        },
+                        "TaskDefinition": "${data.aws_ssm_parameter.aws_ecs_task_definition.value}"
                       },
-                      "End": true
+                      "End": true,
+                      "Resource": "arn:aws:states:::ecs:runTask.sync",
+                      "Type": "Task"
                     }
                   }
                 },
                 "Items": "{% ($states.input.process_ecs) %}",
-                "End": true,
-                "MaxConcurrency": 4
+                "MaxConcurrency": 4,
+                "Type": "Map"
               }
             }
           }
         ],
+        "Type": "Parallel",
+        "Next": "Glue Raw to Cleaned"
+      },
+      "Glue Raw to Cleaned": {
+        "Type": "Task",
+        "Resource": "arn:aws:states:::glue:startJobRun",
+        "Arguments": {
+          "JobName": "${data.aws_ssm_parameter.bravium_raw_to_cleaned_job_name.value}"
+        },
+        "Next": "Glue Cleaned to Curated"
+      },
+      "Glue Cleaned to Curated": {
+        "Type": "Task",
+        "Resource": "arn:aws:states:::glue:startJobRun",
+        "Arguments": {
+          "JobName": "${data.aws_ssm_parameter.bravium_cleaned_to_curated_job_name.value}"
+        },
         "End": true
       }
-    },
-    "QueryLanguage": "JSONata"
+    }
   }
   )
 }

@@ -1,6 +1,7 @@
 ######################################################################################################################
 # ROLE AND POLICY STATE MACHINE
 ######################################################################################################################
+
 resource "aws_iam_role" "iam_role_for_step_function" {
   name = "${module.workspace.organization}-datalake-step-function-role-${module.workspace.environment}"
   assume_role_policy = jsonencode({
@@ -36,10 +37,10 @@ resource "aws_iam_policy" "iam_policy_for_step_function" {
       {
         "Effect": "Allow",
         "Action": [
-            "ecs:RunTask"
+          "ecs:RunTask"
         ],
         "Resource": [
-            "${data.aws_ssm_parameter.aws_ecs_task_definition.value}"
+          "${data.aws_ssm_parameter.aws_ecs_task_definition.value}"
         ]
       },
       {
@@ -65,11 +66,20 @@ resource "aws_iam_policy" "iam_policy_for_step_function" {
             "iam:PassedToService": "ecs-tasks.amazonaws.com"
           }
         }
+      },
+      {
+        "Effect": "Allow",
+        "Action": [
+          "glue:StartJobRun"
+        ],
+        "Resource": [
+          "${data.aws_ssm_parameter.bravium_raw_to_cleaned_job_arn.value}",
+          "${data.aws_ssm_parameter.bravium_cleaned_to_curated_job_arn.value}"
+        ]
       }
     ]
   })
 }
-
 
 resource "aws_iam_policy_attachment" "iam_attach_policy_for_step_function" {
   name = "${module.workspace.organization}-datalake-step-function-policy-attachment-${module.workspace.environment}"
@@ -80,7 +90,10 @@ resource "aws_iam_policy_attachment" "iam_attach_policy_for_step_function" {
 }
 
 
+######################################################################################################################
 # ATTACHMENT NEW POLICY TASKS
+######################################################################################################################
+
 resource "aws_iam_policy" "iam_policy_for_task_to_step" {
   name = "${module.workspace.organization}-ecs-full-load-step-function-policy-${module.workspace.environment}"
   
@@ -96,24 +109,25 @@ resource "aws_iam_policy" "iam_policy_for_task_to_step" {
         Resource = "${aws_sfn_state_machine.state_machine.arn}"
       },
       {
-            "Action": [
-                "lambda:InvokeFunction"
-            ],
-            "Effect": "Allow",
-            "Resource": [
-                "arn:aws:lambda:us-east-1:532931296774:function:bravium-dl-ingestion-event-dev:$LATEST",
-                "arn:aws:lambda:us-east-1:532931296774:function:bravium-dl-extraction-bravium-dev:$LATEST"
-            ]
-        },
-        {
-            "Effect": "Allow",
-            "Action": [
-                "lambda:InvokeFunction"
-            ],
-            "Resource": [
-                "arn:aws:lambda:us-east-1:532931296774:function:bravium-dl-ingestion-event-dev:*"
-            ]
-        },
+        "Action": [
+          "lambda:InvokeFunction"
+        ],
+        "Effect": "Allow",
+        "Resource": [
+          "${data.aws_ssm_parameter.ingestion_event_lambda_function.value}:$LATEST"
+          #"arn:aws:lambda:us-east-1:532931296774:function:bravium-dl-ingestion-event-dev:$LATEST",
+          #"arn:aws:lambda:us-east-1:532931296774:function:bravium-dl-extraction-bravium-dev:$LATEST"
+        ]
+      },
+      {
+        "Effect": "Allow",
+        "Action": [
+          "lambda:InvokeFunction"
+        ],
+        "Resource": [
+          "${data.aws_ssm_parameter.ingestion_event_lambda_function.value}:*"
+        ]
+      }
     ]
   })
 }
