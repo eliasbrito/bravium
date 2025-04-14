@@ -15,12 +15,13 @@ from awsglue.utils import getResolvedOptions
 # Get parameters from Terraform environment variables
 args = getResolvedOptions(sys.argv, ['source_bucket_name',
                                      'destination_bucket_name',
-                                     'cleaned_database_name'
+                                     'ambev_cleaned_database_name',
+                                     'dynamodb_table_name'
                                      ])
 
 source_bucket_path = f"s3://{args['source_bucket_name']}"
 destination_bucket_path = f"s3://{args['destination_bucket_name']}"
-cleaned_database_name = args['cleaned_database_name']
+cleaned_database_name = args['ambev_cleaned_database_name']
 dynamodb_table_name = args['dynamodb_table_name']
 
 

@@ -13,7 +13,7 @@ resource "aws_glue_catalog_database" "ambev_curated_database" {
 # RAW TO CLEANED AMBEV
 ######################################################################################################################
 resource "aws_glue_job" "glue_ambev_raw_to_cleaned" {
-  name              = "${module.workspace.organization}-glue-ambev-raw-cleaned-${module.workspace.environment}"
+  name              = "${module.workspace.organization}-glue-ambev-raw-to-cleaned-${module.workspace.environment}"
   role_arn          = aws_iam_role.role_raw_to_cleaned.arn
   glue_version      = var.glue_version_ambev_raw_to_cleaned
   number_of_workers = var.number_of_workers_ambev_raw_to_cleaned
