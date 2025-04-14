@@ -3,23 +3,23 @@
 ######################################################################################################################
 data "aws_caller_identity" "current" {}
 
-data "aws_ssm_parameter" "raw_to_cleaned_job_name" {
-  name            = "/${module.workspace.environment}/job-raw-to-cleaned/name"
+data "aws_ssm_parameter" "bravium_raw_to_cleaned_job_name" {
+  name            = "/${module.workspace.environment}/bravium-job-raw-to-cleaned/name"
   with_decryption = true
 }
 
-data "aws_ssm_parameter" "raw_to_cleaned_job_arn" {
-  name            = "/${module.workspace.environment}/job-raw-to-cleaned/arn"
+data "aws_ssm_parameter" "bravium_raw_to_cleaned_job_arn" {
+  name            = "/${module.workspace.environment}/bravium-job-raw-to-cleaned/arn"
   with_decryption = true
 }
 
-data "aws_ssm_parameter" "cleaned_to_curated_job_name" {
-  name            = "/${module.workspace.environment}/job-cleaned-to-curated/name"
+data "aws_ssm_parameter" "bravium_cleaned_to_curated_job_name" {
+  name            = "/${module.workspace.environment}/bravium-job-cleaned-to-curated/name"
   with_decryption = true
 }
 
-data "aws_ssm_parameter" "cleaned_to_curated_job_arn" {
-  name            = "/${module.workspace.environment}/job-cleaned-to-curated/arn"
+data "aws_ssm_parameter" "bravium_cleaned_to_curated_job_arn" {
+  name            = "/${module.workspace.environment}/bravium-job-cleaned-to-curated/arn"
   with_decryption = true
 }
 
@@ -229,7 +229,7 @@ resource "aws_sfn_state_machine" "state_machine" {
         "Type": "Task",
         "Resource": "arn:aws:states:::glue:startJobRun",
         "Arguments": {
-          "JobName": "${data.aws_ssm_parameter.raw_to_cleaned_job_name.value}"
+          "JobName": "${data.aws_ssm_parameter.bravium_raw_to_cleaned_job_name.value}"
         },
         "Next": "Glue Cleaned to Curated"
       },
@@ -237,7 +237,7 @@ resource "aws_sfn_state_machine" "state_machine" {
         "Type": "Task",
         "Resource": "arn:aws:states:::glue:startJobRun",
         "Arguments": {
-          "JobName": "${data.aws_ssm_parameter.cleaned_to_curated_job_name.value}"
+          "JobName": "${data.aws_ssm_parameter.bravium_cleaned_to_curated_job_name.value}"
         },
         "End": true
       }

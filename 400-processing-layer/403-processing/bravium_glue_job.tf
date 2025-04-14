@@ -93,50 +93,54 @@ resource "null_resource" "bravium_cleaned_to_curated_entry_point_in_s3" {
 # PARAMETER STORE OUTPUTS
 ######################################################################################################################
 
+# Jobs
 resource "aws_ssm_parameter" "bravium_glue_job_raw_to_cleaned" {
-  name  = "/${module.workspace.environment}/job-raw-to-cleaned/name"
+  name  = "/${module.workspace.environment}/bravium-job-raw-to-cleaned/name"
   type  = "String"
   value = "${module.workspace.organization}-${var.name_raw_to_cleaned}-${module.workspace.environment}"
 }
 
 resource "aws_ssm_parameter" "bravium_glue_job_raw_to_cleaned_arn" {
-  name  = "/${module.workspace.environment}/job-raw-to-cleaned/arn"
+  name  = "/${module.workspace.environment}/bravium-job-raw-to-cleaned/arn"
   type  = "String"
-  value = "${module.workspace.organization}-${var.name_raw_to_cleaned}-${module.workspace.environment}"
+  value = aws_glue_job.bravium_glue_job_raw_to_cleaned.arn
 }
 
-resource "aws_ssm_parameter" "raw_to_cleaned_role_arn" {
-  name      = "/${module.workspace.environment}/job-raw-to-cleaned-role/arn"
+
+resource "aws_ssm_parameter" "bravium_job_cleaned_to_curated_name" {
+  name  = "/${module.workspace.environment}/bravium-job-cleaned-to-curated/name"
+  value = "${module.workspace.organization}-${var.name_cleaned_to_curated}-${module.workspace.environment}"
+  type  = "String"
+}
+
+resource "aws_ssm_parameter" "bravium_job_cleaned_to_curated_arn" {
+  name  = "/${module.workspace.environment}/bravium-job-cleaned-to-curated/arn"
+  value = aws_glue_job.bravium_glue_job_cleaned_to_curated.arn
+  type  = "String"
+}
+
+# Roles
+resource "aws_ssm_parameter" "bravium_raw_to_cleaned_role_arn" {
+  name      = "/${module.workspace.environment}/bravium-job-raw-to-cleaned-role/arn"
   value     = "${aws_iam_role.role_raw_to_cleaned.arn}"
   type      = "String"
 }
 
-resource "aws_ssm_parameter" "raw_to_cleaned_role_name" {
-  name      = "/${module.workspace.environment}/job-raw-to-cleaned-role/name"
+resource "aws_ssm_parameter" "bravium_raw_to_cleaned_role_name" {
+  name      = "/${module.workspace.environment}/bravium-job-raw-to-cleaned-role/name"
   value     = "${aws_iam_role.role_raw_to_cleaned.name}"
   type      = "String"
 }
 
-resource "aws_ssm_parameter" "job_cleaned_to_curated_name" {
-  name  = "/${module.workspace.environment}/job-cleaned-to-curated/name"
-  value = "${module.workspace.organization}-${var.name_cleaned_to_curated}-${module.workspace.environment}"
-  type  = "String"
-}
-
-resource "aws_ssm_parameter" "job_cleaned_to_curated_arn" {
-  name  = "/${module.workspace.environment}/job-cleaned-to-curated/arn"
-  value = "${module.workspace.organization}-${var.name_cleaned_to_curated}-${module.workspace.environment}"
-  type  = "String"
-}
 
 resource "aws_ssm_parameter" "cleaned_to_curated_role_arn" {
-  name      = "/${module.workspace.environment}/job-cleaned-to-curated-role/arn"
+  name      = "/${module.workspace.environment}/bravium-job-cleaned-to-curated-role/arn"
   value     = "${aws_iam_role.role_cleaned_to_curated.arn}"
   type      = "String"
 }
 
 resource "aws_ssm_parameter" "cleaned_to_curated_role_name" {
-  name      = "/${module.workspace.environment}/job-cleaned-to-curated-role/name"
+  name      = "/${module.workspace.environment}/bravium-job-cleaned-to-curated-role/name"
   value     = "${aws_iam_role.role_cleaned_to_curated.name}"
   type      = "String"
 }
