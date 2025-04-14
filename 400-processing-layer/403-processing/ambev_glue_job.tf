@@ -1,6 +1,13 @@
 ######################################################################################################################
 # RESOURCE CONFIGURATION
 ######################################################################################################################
+resource "aws_glue_catalog_database" "ambev_cleaned_database" {
+  name = "ambev_cleaned_${module.workspace.environment}"
+}
+
+resource "aws_glue_catalog_database" "ambev_curated_database" {
+  name = "ambev_curated_${module.workspace.environment}"
+}
 
 ######################################################################################################################
 # RAW TO CLEANED AMBEV
@@ -23,7 +30,7 @@ resource "aws_glue_job" "glue_ambev_raw_to_cleaned" {
     "--datalake-formats"        = "iceberg",
     "--job-language"            = "${var.arguments_ambev_raw_to_cleaned["job_language"]}",
     "--enable-job-insights"     = "${var.arguments_ambev_raw_to_cleaned["enable_job_insights"]}",
-    "--ambev_cleaned_database_name"    = "${aws_glue_catalog_database.ambev_cleaned_database.name}",
+    "--ambev_cleaned_database_name" = "${aws_glue_catalog_database.ambev_cleaned_database.name}",
     "--dynamodb_table_name"       = "${data.aws_ssm_parameter.ssm_dynamodb_config_table_name.value}"
   }
 
@@ -110,14 +117,26 @@ resource "null_resource" "ambev_cleaned_to_curated_entry_point_in_s3" {
 # PARAMETER STORE OUTPUTS
 ######################################################################################################################
 
-resource "aws_ssm_parameter" "ambev_job_raw_to_curated_name" {
-  name  = "/${module.workspace.environment}/ambev-job-raw-to-curated/name"
+resource "aws_ssm_parameter" "ambev_job_cleaned_to_curated_name" {
+  name  = "/${module.workspace.environment}/ambev-job-cleaned-to-curated/name"
   type  = "String"
-  value = aws_glue_job.glue_ambev_raw_to_curated.id
+  value = aws_glue_job.glue_ambev_cleaned_to_curated.id
 }
 
-resource "aws_ssm_parameter" "ambev_job_raw_to_curated_arn" {
-  name  = "/${module.workspace.environment}/ambev-job-raw-to-curated/arn"
+resource "aws_ssm_parameter" "ambev_job_cleaned_to_curated_arn" {
+  name  = "/${module.workspace.environment}/ambev-job-cleaned-to-curated/arn"
   type  = "String"
-  value = aws_glue_job.glue_ambev_raw_to_curated.arn
+  value = aws_glue_job.glue_ambev_cleaned_to_curated.arn
+}
+
+resource "aws_ssm_parameter" "ambev_cleaned_database_name" {
+  name  = "/${module.workspace.environment}/ambev-cleaned-database/name"
+  type  = "String"
+  value = aws_glue_catalog_database.ambev_cleaned_database.name
+}
+
+resource "aws_ssm_parameter" "ambev_curated_database_name" {
+  name  = "/${module.workspace.environment}/ambev-curated-database/name"
+  type  = "String"
+  value = aws_glue_catalog_database.ambev_curated_database.name
 }
