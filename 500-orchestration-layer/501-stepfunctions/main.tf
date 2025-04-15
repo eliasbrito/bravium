@@ -23,6 +23,37 @@ data "aws_ssm_parameter" "bravium_cleaned_to_curated_job_arn" {
   with_decryption = true
 }
 
+data "aws_ssm_parameter" "ambev_raw_to_cleaned_job_name" {
+  name            = "/${module.workspace.environment}/ambev-job-raw-to-cleaned/name"
+  with_decryption = true
+}
+
+data "aws_ssm_parameter" "ambev_raw_to_cleaned_job_arn" {
+  name            = "/${module.workspace.environment}/ambev-job-raw-to-cleaned/arn"
+  with_decryption = true
+}
+
+data "aws_ssm_parameter" "ambev_cleaned_to_curated_job_name" {
+  name            = "/${module.workspace.environment}/ambev-job-cleaned-to-curated/name"
+  with_decryption = true
+}
+
+data "aws_ssm_parameter" "ambev_cleaned_crawler_name" {
+  name            = "/${module.workspace.environment}/cleaned-crawler/name"
+  with_decryption = true
+}
+
+data "aws_ssm_parameter" "ambev_curated_crawler_name" {
+  name            = "/${module.workspace.environment}/curated-crawler/name"
+  with_decryption = true
+}
+
+
+data "aws_ssm_parameter" "ambev_cleaned_to_curated_job_arn" {
+  name            = "/${module.workspace.environment}/ambev-job-cleaned-to-curated/arn"
+  with_decryption = true
+}
+
 data "aws_ssm_parameter" "ssm_param_support_bucket"{
   name = "/${module.workspace.environment}/support-bucket/name"
 } 
@@ -223,23 +254,120 @@ resource "aws_sfn_state_machine" "state_machine" {
           }
         ],
         "Type": "Parallel",
-        "Next": "Glue Raw to Cleaned"
+        "Next": "Glue Jobs Processing"
       },
-      "Glue Raw to Cleaned": {
-        "Type": "Task",
-        "Resource": "arn:aws:states:::glue:startJobRun",
-        "Arguments": {
-          "JobName": "${data.aws_ssm_parameter.bravium_raw_to_cleaned_job_name.value}"
-        },
-        "Next": "Glue Cleaned to Curated"
-      },
-      "Glue Cleaned to Curated": {
-        "Type": "Task",
-        "Resource": "arn:aws:states:::glue:startJobRun",
-        "Arguments": {
-          "JobName": "${data.aws_ssm_parameter.bravium_cleaned_to_curated_job_name.value}"
-        },
-        "End": true
+      "Glue Jobs Processing" : {
+        "Type" : "Parallel",
+        "End": true,
+        "Branches" : [
+          {
+            "StartAt" : "Ambev Raw to Cleaned",
+            "States" : {
+              "Ambev Raw to Cleaned" : {
+                "Type" : "Task",
+                "Resource" : "arn:aws:states:::glue:startJobRun.sync",
+                "Arguments" : {
+                  "JobName" : "${data.aws_ssm_parameter.ambev_raw_to_cleaned_job_name.value}"
+                },
+                "Next" : "Start Ambev Cleaned Crawler"
+              },
+              "Start Ambev Cleaned Crawler" : {
+                "Type" : "Task",
+                "Arguments" : {
+                  "Name" : "${data.aws_ssm_parameter.ambev_cleaned_crawler_name.value}"
+                },
+                "Resource" : "arn:aws:states:::aws-sdk:glue:startCrawler",
+                "Next" : "Get Ambev Cleaned Crawler"
+              },
+              "Get Ambev Cleaned Crawler" : {
+                "Type" : "Task",
+                "Arguments" : {
+                  "Name" : "${data.aws_ssm_parameter.ambev_cleaned_crawler_name.value}"
+                },
+                "Resource" : "arn:aws:states:::aws-sdk:glue:getCrawler",
+                "Next" : "Choice Ambev Cleaned Crawler Execution"
+              },
+              "Choice Ambev Cleaned Crawler Execution" : {
+                "Type" : "Choice",
+                "Choices" : [
+                  {
+                    "Condition": "{% $Crawler.State = 'READY' %}"
+                    "Next" : "Ambev Cleaned to Curated"
+                  }
+                ],
+                "Default" : "Cleaned Waits"
+              },
+              "Cleaned Waits" : {
+                "Type" : "Wait",
+                "Seconds" : 30,
+                "Next" : "Get Ambev Cleaned Crawler"
+              },
+              "Ambev Cleaned to Curated" : {
+                "Type" : "Task",
+                "Resource" : "arn:aws:states:::glue:startJobRun.sync",
+                "Arguments" : {
+                  "JobName" : "${data.aws_ssm_parameter.ambev_cleaned_to_curated_job_name.value}"
+                },
+                "Next" : "Start Ambev Curated Crawler"
+              },
+              "Start Ambev Curated Crawler" : {
+                "Type" : "Task",
+                "Arguments" : {
+                  "Name" : "${data.aws_ssm_parameter.ambev_curated_crawler_name.value}"
+                },
+                "Resource" : "arn:aws:states:::aws-sdk:glue:startCrawler",
+                "Next" : "Get Ambev Curated Crawler"
+              },
+              "Get Ambev Curated Crawler" : {
+                "Type" : "Task",
+                "Arguments" : {
+                  "Name" : "${data.aws_ssm_parameter.ambev_curated_crawler_name.value}"
+                },
+                "Resource" : "arn:aws:states:::aws-sdk:glue:getCrawler",
+                "Next" : "Choice Ambev Curated Crawler Execution"
+              },
+              "Choice Ambev Curated Crawler Execution" : {
+                "Type" : "Choice",
+                "Choices" : [
+                  {
+                    "Condition": "{% $Crawler.State = 'READY' %}"
+                    "Next": "Ambev Parallel Success"
+                  }
+                ],
+                "Default" : "Curated Waits"
+              },
+              "Curated Waits" : {
+                "Type" : "Wait",
+                "Seconds" : 30,
+                "Next" : "Get Ambev Curated Crawler"
+              },
+              "Ambev Parallel Success" : {
+                "Type" : "Succeed"
+              }
+            }
+          },
+          {
+            "StartAt" : "Bravium Raw to Cleaned",
+            "States" : {
+              "Bravium Raw to Cleaned": {
+                "Type": "Task",
+                "Resource": "arn:aws:states:::glue:startJobRun.sync",
+                "Arguments": {
+                  "JobName": "${data.aws_ssm_parameter.bravium_raw_to_cleaned_job_name.value}"
+                },
+                "Next": "Bravium Cleaned to Curated"
+              },
+              "Bravium Cleaned to Curated": {
+                "Type": "Task",
+                "Resource": "arn:aws:states:::glue:startJobRun.sync",
+                "Arguments": {
+                  "JobName": "${data.aws_ssm_parameter.bravium_cleaned_to_curated_job_name.value}"
+                },
+                "End": true
+              }
+            }
+          },
+        ]
       }
     }
   }
