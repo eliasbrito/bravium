@@ -97,7 +97,7 @@ def process_table(spark, table_name_on_catalog, destination_bucket_path, cleaned
         spark.conf.set("spark.sql.sources.partitionOverwriteMode", "static")
         spark.conf.set("spark.sql.files.maxPartitionBytes", "134217728")  # 128 MB in bytes
 
-        df.write.parquet(f"{destination_bucket_path}/{cleaned_database_name}/{table_name_on_catalog}/", 
+        df.write.parquet(f"{destination_bucket_path}/{curated_database_name}/{table_name_on_catalog}/", 
             mode="overwrite", 
             compression="snappy"
         )
