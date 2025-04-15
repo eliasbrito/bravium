@@ -71,8 +71,8 @@ def process_table(spark, table_name_on_catalog, source_file_path, destination_bu
         new_colun_day = f"{date_colum_reference}_day"
 
         df = df.withColumn(new_colun_year, date_format(col(date_colum_reference), "yyyy"))
-        df = df.withColumn(new_colun_month, date_format(col(date_colum_reference), "MM"))
-        df = df.withColumn(new_colun_day, date_format(col(date_colum_reference), "dd"))
+        df = df.withColumn(new_colun_month, date_format(col(date_colum_reference), "yyyyMM"))
+        df = df.withColumn(new_colun_day, date_format(col(date_colum_reference), "yyyyMMdd"))
 
         df = df.repartition(new_colun_year, new_colun_month, new_colun_day)
 
