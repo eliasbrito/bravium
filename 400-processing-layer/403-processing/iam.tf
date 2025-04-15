@@ -78,11 +78,26 @@ resource "aws_iam_policy" "policy_raw_to_cleaned" {
             "glue:UpdateTable",
             "glue:GetDatabase",
             "glue:GetTables",
+            "glue:GetPartitions",
+            "glue:GetPartition",
+            "glue:CreatePartition",
+            "glue:UpdatePartition",
+            "glue:DeletePartition",
+            "glue:BatchCreatePartition",
+            "glue:BatchDeletePartition",
+            "glue:BatchGetPartition",
+            "glue:GetTableVersion",
+            "glue:GetTableVersions",
+            "glue:DeleteTable",
+            "glue:DeleteTableVersion",
+            "glue:BatchDeleteTableVersion",
+            "glue:BatchGetTableVersion"
+
         ],
         Resource = [
-            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:database/${aws_glue_catalog_database.bravium_cleaned_database.name}",
+            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:database/*",
             "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:catalog",
-            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/${aws_glue_catalog_database.bravium_cleaned_database.name}/*"
+            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/*/*"
         ]
       }
     ]
@@ -200,7 +215,10 @@ resource "aws_iam_policy" "policy_cleaned_to_curated" {
        },
        {
          "Effect": "Allow",
-         "Action": "dynamodb:Scan",
+         "Action": [
+            "dynamodb:Scan",
+            "dynamodb:Query"
+          ]
          "Resource": "${data.aws_ssm_parameter.ssm_dynamodb_config_table_arn.value}"
        },
        {
@@ -211,15 +229,25 @@ resource "aws_iam_policy" "policy_cleaned_to_curated" {
             "glue:UpdateTable",
             "glue:GetDatabase",
             "glue:GetTables",
-            "glue:GetConnection",
+            "glue:GetPartitions",
+            "glue:GetPartition",
+            "glue:CreatePartition",
+            "glue:UpdatePartition",
+            "glue:DeletePartition",
+            "glue:BatchCreatePartition",
+            "glue:BatchDeletePartition",
+            "glue:BatchGetPartition",
+            "glue:GetTableVersion",
+            "glue:GetTableVersions",
+            "glue:DeleteTable",
+            "glue:DeleteTableVersion",
+            "glue:BatchDeleteTableVersion",
+            "glue:BatchGetTableVersion"
         ],
         Resource = [
-            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:database/${aws_glue_catalog_database.bravium_curated_database.name}",
             "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:catalog",
-            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/${aws_glue_catalog_database.bravium_curated_database.name}/*",
-            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:database/${aws_glue_catalog_database.bravium_cleaned_database.name}",
-            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/${aws_glue_catalog_database.bravium_cleaned_database.name}/*",
-            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:connection/*" # trocar * pelo recurso correto
+            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/*/*",
+            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:database/*"
         ]
       },
       {

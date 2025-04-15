@@ -86,9 +86,9 @@ resource "aws_glue_job" "glue_ambev_cleaned_to_curated" {
   default_arguments = {
     "--source_bucket_name"      = "${data.aws_ssm_parameter.ssm_param_cleaned_bucket_name.value}",
     "--destination_bucket_name" = "${data.aws_ssm_parameter.ssm_param_curated_bucket_name.value}",
-    "--conf"                    = "spark.sql.extensions=org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions --conf spark.sql.catalog.glue_catalog=org.apache.iceberg.spark.SparkCatalog --conf spark.sql.catalog.glue_catalog.warehouse=s3://${data.aws_ssm_parameter.ssm_param_curated_bucket_name.value}",
-    "--datalake-formats"        = "iceberg",
     "--job-language"            = "${var.arguments_ambev_cleaned_to_curated["job_language"]}",
+    "--enable-glue-datacatalog" = "true",
+    "--conf" = "spark.sql.hive.metastorePartitionPruning=true --conf spark.sql.hive.metastorePartitionPruningFallbackOnException=true",
     "--enable-job-insights"     = "${var.arguments_ambev_cleaned_to_curated["enable_job_insights"]}",
     "--ambev_cleaned_database_name"    = "${aws_glue_catalog_database.ambev_cleaned_database.name}",
     "--ambev_curated_database_name"    = "${aws_glue_catalog_database.ambev_curated_database.name}",
