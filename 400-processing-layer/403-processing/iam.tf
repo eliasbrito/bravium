@@ -154,6 +154,31 @@ resource "aws_iam_policy" "policy_cleaned_to_curated" {
         ]
       },
       {
+          "Effect": "Allow",
+          "Action": [
+              "ec2:DescribeSubnets",
+              "ec2:DescribeVpcEndpoints",
+              "ec2:DescribeSecurityGroups",
+              "ec2:DescribeRouteTables",
+              "ec2:DescribeNetworkInterfaces",
+              "ec2:CreateNetworkInterface",
+              "ec2:AttachNetworkInterface",
+              "ec2:DeleteNetworkInterface",
+              "ec2:DetachNetworkInterface",
+              "ec2:CreateTags",
+              "redshift:DescribeClusters",
+              "redshift:GetClusterCredentials"
+            ],
+            "Resource": "*"
+      },
+      {
+          "Effect": "Allow",
+          "Action": [
+              "secretsmanager:GetSecretValue"
+          ],
+          "Resource": "arn:aws:secretsmanager:us-east-1:532931296774:secret:dev/redshift-creds/master-Cweqtr"
+      },
+      {
         Action = [
             "s3:GetBucketLocation"
         ],
@@ -186,13 +211,15 @@ resource "aws_iam_policy" "policy_cleaned_to_curated" {
             "glue:UpdateTable",
             "glue:GetDatabase",
             "glue:GetTables",
+            "glue:GetConnection",
         ],
         Resource = [
             "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:database/${aws_glue_catalog_database.bravium_curated_database.name}",
             "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:catalog",
             "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/${aws_glue_catalog_database.bravium_curated_database.name}/*",
             "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:database/${aws_glue_catalog_database.bravium_cleaned_database.name}",
-            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/${aws_glue_catalog_database.bravium_cleaned_database.name}/*"
+            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/${aws_glue_catalog_database.bravium_cleaned_database.name}/*",
+            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:connection/*" # trocar * pelo recurso correto
         ]
       },
       {
