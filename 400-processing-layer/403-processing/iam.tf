@@ -242,12 +242,14 @@ resource "aws_iam_policy" "policy_cleaned_to_curated" {
             "glue:DeleteTable",
             "glue:DeleteTableVersion",
             "glue:BatchDeleteTableVersion",
-            "glue:BatchGetTableVersion"
+            "glue:BatchGetTableVersion",
+            "glue:GetConnection"
         ],
         Resource = [
             "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:catalog",
             "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/*/*",
-            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:database/*"
+            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:database/*",
+            "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:connection/*"
         ]
       },
       {

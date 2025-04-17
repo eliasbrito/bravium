@@ -1,7 +1,7 @@
 # Data source para acessar o parâmetro SSM
-data "aws_ssm_parameter" "refined_bucket_arn" {
-  name = "/${module.workspace.environment}/refined-bucket/arn"  # Nome do parâmetro no Parameter Store
-}
+# data "aws_ssm_parameter" "support_bucket_arn" {
+#   name = "/${module.workspace.environment}/support-bucket/arn"  # Nome do parâmetro no Parameter Store
+# }
 ######################################################################################################################
 # IAM CONFIGURATION
 ######################################################################################################################
@@ -117,8 +117,8 @@ resource "aws_iam_policy" "redshift_policy" {
             ],
             "Effect": "Allow",
             "Resource": [
-                "${data.aws_ssm_parameter.refined_bucket_arn.value}",
-                "${data.aws_ssm_parameter.refined_bucket_arn.value}/*",
+                "${data.aws_ssm_parameter.support_bucket_arn.value}",
+                "${data.aws_ssm_parameter.support_bucket_arn.value}/*",
                 "*"
             ]
         }

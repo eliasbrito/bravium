@@ -1,11 +1,10 @@
 ######################################################################################################################
 # DATA INPUT CONFIGURATION
 ######################################################################################################################
-# Para que serve este bucket?###
-# data "aws_ssm_parameter" "refined_bucket_arn"{
-#   name = "/${module.workspace.environment}/refined-bucket/arn"
-#   with_decryption = true
-# } 
+data "aws_ssm_parameter" "support_bucket_arn"{
+  name = "/${module.workspace.environment}/support-bucket/arn"
+  with_decryption = true
+} 
 
 data "aws_ssm_parameter" "redshift_cluster_identifier" {
   name            = "/${module.workspace.environment}/redshift-cluster/identifier"
