@@ -27,6 +27,12 @@ variable "redshift_database_name" {
   default     = "database"
 }
 
+variable "redshift_port" {
+  description = "The string that identifies the port of the database."
+  type        = string
+  default     = "5439"
+}
+
 variable "availability_zone_relocation_enabled" {
   description = "If true, the cluster can be relocated to another availabity zone, either automatically by AWS or when requested. Default is false. Available for use on clusters from the RA3 instance family"
   type        = bool

@@ -1,5 +1,12 @@
 from pyspark.context import SparkContext
 from pyspark.sql import SparkSession
+#
+from pyspark.sql import DataFrame
+from pyspark.sql import functions as F
+#from iceberg_functions import get_schema_for_iceberg
+from awsglue.dynamicframe import DynamicFrame
+from typing import Tuple
+#
 from awsglue.utils import getResolvedOptions
 from awsglue.context import GlueContext
 import boto3
@@ -113,6 +120,16 @@ def camel_to_snake(name):
 # Lê os itens da tabela Dynamo
 itens_dynamo = ler_todos_os_itens(tabela_dynamo)
 
+#
+# Glue client
+glue_client = boto3.client("glue", region_name='us-east-1')
+print(glue_client)
+REDSHIFT_SCHEMA_NAME = 'bravium-dl-schema'
+S3_PATH_SUPPORT = 's3://bravium-dl-support-us-east-1-532931296774-dev'
+REDSHIFT_CONNECTION_NAME = 'bravium-dl-redshift-cluster-connection-dev'
+#unique_key = source["unique_key"]
+#
+
 # Processa cada item
 for item in itens_dynamo:
  
@@ -174,5 +191,7 @@ for item in itens_dynamo:
             spark.sql(f"CREATE DATABASE IF NOT EXISTS glue_catalog.{curated_database}")
             create_iceberg_table_if_not_exists(curated_database, table, iceberg_schema, destination_bucket_path)
             upsert_data(df, database=curated_database, table=table, primary_keys=primary_keys)
+            
+            
     except Exception as e:
         print(f"Erro : {e}")

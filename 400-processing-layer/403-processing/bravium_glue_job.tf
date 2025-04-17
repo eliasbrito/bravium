@@ -1,5 +1,5 @@
 ######################################################################################################################
-# DATA INPUT CONFIGURATION
+# RESOURCE CONFIGURATION
 ######################################################################################################################
 resource "aws_glue_catalog_database" "bravium_cleaned_database" {
   name = "bravium_cleaned_${module.workspace.environment}"
@@ -142,5 +142,11 @@ resource "aws_ssm_parameter" "cleaned_to_curated_role_arn" {
 resource "aws_ssm_parameter" "cleaned_to_curated_role_name" {
   name      = "/${module.workspace.environment}/bravium-job-cleaned-to-curated-role/name"
   value     = "${aws_iam_role.role_cleaned_to_curated.name}"
+  type      = "String"
+}
+
+resource aws_ssm_parameter "aws_glue_catalog_database_bravium_curated" {
+  name      = "/${module.workspace.environment}/bravium-glue-catalog-curated-database/name"
+  value     = "bravium_curated_${module.workspace.environment}"
   type      = "String"
 }

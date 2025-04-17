@@ -48,6 +48,8 @@ resource "aws_secretsmanager_secret_version" "master_version" {
   secret_string = jsonencode({
     username = "admin"
     password = random_password.master_password.result
+    database_name = "${replace(module.workspace.organization, "-", "_")}_${var.redshift_database_name}_${module.workspace.environment}"
+    port = var.redshift_port
   })
 }
 ######################################################################################################################
@@ -68,6 +70,7 @@ module "redshift_cluster" {
   database_name = "${replace(module.workspace.organization, "-", "_")}_${var.redshift_database_name}_${module.workspace.environment}" #alterado para caso exista traço no valor de organization seja substituído para underscore
   master_username        = jsondecode(aws_secretsmanager_secret_version.master_version.secret_string)["username"]
   master_password        = jsondecode(aws_secretsmanager_secret_version.master_version.secret_string)["password"]
+  port = var.redshift_port
 
   # DB Subnet Group Inputs
   subnet_ids             = data.aws_ssm_parameter.redshift_subnets[*].value

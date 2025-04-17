@@ -1,0 +1,103 @@
+######################################################################################################################
+# DATA INPUT CONFIGURATION
+######################################################################################################################
+data "aws_caller_identity" "current" {}
+
+data "aws_ssm_parameter" "vpc_id" {
+  name = "/${module.workspace.environment}/vpc/id"
+}
+
+data "aws_ssm_parameter" "private_subnets" {
+  count           = 2
+  name            = "/${module.workspace.environment}/private-subnet-${count.index}/id"
+  with_decryption = true
+}
+
+data "aws_ssm_parameter" "dynamodb_config_ingestion_tables_name" {
+  name            = "/${terraform.workspace}/dynamodb-config-ingestion-tables/name"
+  with_decryption = true
+}
+
+data "aws_ssm_parameter" "dynamodb_config_ingestion_tables_arn" {
+  name            = "/${terraform.workspace}/dynamodb-config-ingestion-tables/arn"
+  with_decryption = true
+}
+
+
+data "aws_ssm_parameter" "redshift_credentials_secret" {
+  name  = "/${module.workspace.environment}/secret-credentials-redshift/arn"
+}
+
+data aws_ssm_parameter "aws_glue_catalog_database_bravium_curated" {
+  name      = "/${module.workspace.environment}/bravium-glue-catalog-curated-database/name"
+}
+
+data "aws_ssm_parameter" "redshift_role" {
+  name  = "/${module.workspace.environment}/redshift-role/arn"
+}
+data "aws_ssm_parameter" "redshift_cluster_host_name" {
+  name  = "/${module.workspace.environment}/redshift-cluster/host"
+}
+
+######################################################################################################################
+# RESOURCE CONFIGURATION
+######################################################################################################################
+# Esta layer está aqui para podermos usar a psycopg2 para conectar com Redshift
+resource "aws_lambda_layer_version" "psycopg2_layer" {
+  filename   = "src/lambda-layer/psycopg2-layer-py3.11-arm64.zip"
+  layer_name = "${module.workspace.organization}-${module.workspace.environment}-psycopg2-layer"
+  compatible_architectures = ["arm64"]
+  compatible_runtimes = ["python3.11"]
+}
+# INGESTION EVENT LAMBDA
+module "analytics_event_lambda_function" {
+  source  = "terraform-aws-modules/lambda/aws"
+  version = "7.2.6"
+
+  function_name = "${module.workspace.organization}-analytics-event-${module.workspace.environment}"
+  lambda_role   = "${aws_iam_role.iam_role_analytics_event_lambda.arn}"
+  description   = "Lambda responsible for the process of creating the analytics event according to the parameterization of the Dynamodb table"
+  handler       = "load_redshift.lambda_handler"
+  runtime       = "python3.12"
+  memory_size   = "${var.analytics_event_memory_size}"
+  timeout       = "${var.analytics_event_timeout}"
+  architectures = ["arm64"]
+
+  source_path = [
+    {
+      path             = "src/analytics_event/"
+    }
+  ]
+  vpc_subnet_ids = data.aws_ssm_parameter.private_subnets[*].value
+  vpc_security_group_ids = [var.security_group_redshift_conn] 
+    layers = [aws_lambda_layer_version.psycopg2_layer.arn]
+
+    depends_on = [aws_lambda_layer_version.psycopg2_layer]
+  
+  environment_variables = {
+    REGION                             = "${var.aws_region}"
+    STAGE                              = "${module.workspace.environment}"
+    DYNAMO_TABLE_NAME_CONFIG_INGESTION = "${data.aws_ssm_parameter.dynamodb_config_ingestion_tables_name.value}"
+    REDSHIFT_SECRET_ARN                = "${data.aws_ssm_parameter.redshift_credentials_secret.value}"
+    REDSHIFT_HOST                      = "${data.aws_ssm_parameter.redshift_cluster_host_name.value}"
+    REDSHIFT_DATABASE                  = "${var.redshift_database}"
+    REDSHIFT_PORT                      = "${var.redshift_port}"
+    SCHEMA_EXTERNAL                    = "${var.redshift_external_schema}"
+    SCHEMA_TARGET                      = "${var.redshift_schema}"
+    GLUE_DATABASE                      = "${data.aws_ssm_parameter.aws_glue_catalog_database_bravium_curated.value}"
+    IAM_ROLE                           = "${data.aws_ssm_parameter.redshift_role.value}"
+  }
+  create_role = false
+}
+
+######################################################################################################################
+# PARAMETER STORE OUTPUTS
+######################################################################################################################
+resource "aws_ssm_parameter" "analytics_event_lambda_function_parameter_arn" {
+  name      = "/${module.workspace.environment}/lambda-function-analytics-event/arn"
+  type      = "String"
+  value     = module.analytics_event_lambda_function.lambda_function_arn
+  lifecycle {
+    ignore_changes = [value]
+  }
+}
