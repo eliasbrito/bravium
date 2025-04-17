@@ -70,11 +70,16 @@ resource "aws_iam_policy" "iam_policy_for_step_function" {
       {
         "Effect": "Allow",
         "Action": [
-          "glue:StartJobRun"
+            "glue:StartJobRun",
+            "glue:GetJobRun",
+            "glue:GetJobRuns",
+            "glue:BatchStopJobRun"
         ],
         "Resource": [
           "${data.aws_ssm_parameter.bravium_raw_to_cleaned_job_arn.value}",
-          "${data.aws_ssm_parameter.bravium_cleaned_to_curated_job_arn.value}"
+          "${data.aws_ssm_parameter.bravium_cleaned_to_curated_job_arn.value}",
+          "${data.aws_ssm_parameter.ambev_raw_to_cleaned_job_arn.value}",
+          "${data.aws_ssm_parameter.ambev_cleaned_to_curated_job_arn.value}"
         ]
       }
     ]
