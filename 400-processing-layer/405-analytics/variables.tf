@@ -15,12 +15,22 @@ variable "role_cross_account_dynamodb" {
 }
 
 
-variable "analytics_event_memory_size" {
+variable "analytics_bravium_memory_size" {
   description = "Specifies the amount of memory allocated to the Lambda function."
   type        = string
 }
 
-variable "analytics_event_timeout" {
+variable "analytics_bravium_timeout" {
+  description = "Sets the maximum allowed runtime for the Lambda function, in seconds. If the function exceeds this limit, it will be terminated. Valid values range from 1 to 900 seconds."
+  type        = string
+}
+
+variable "analytics_ambev_memory_size" {
+  description = "Specifies the amount of memory allocated to the Lambda function."
+  type        = string
+}
+
+variable "analytics_ambev_timeout" {
   description = "Sets the maximum allowed runtime for the Lambda function, in seconds. If the function exceeds this limit, it will be terminated. Valid values range from 1 to 900 seconds."
   type        = string
 }
@@ -30,7 +40,17 @@ variable "redshift_external_schema" {
   type        = string
 }
 
+variable "redshift_external_schema_ambev" {
+  description = "Sets the name of the schema where the external tables will be created"
+  type        = string
+}
+
 variable "redshift_schema" {
+  description = "Sets the name of the schema where the redshift tables will be created"
+  type        = string
+}
+
+variable "redshift_schema_ambev" {
   description = "Sets the name of the schema where the redshift tables will be created"
   type        = string
 }

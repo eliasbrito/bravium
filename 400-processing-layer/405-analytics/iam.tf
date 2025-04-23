@@ -1,8 +1,8 @@
 ######################################################################################################################
-# ROLE AND POLICY LAMBDDA analytics EVENT
+# ROLE AND POLICY LAMBDDA analytics 
 ######################################################################################################################
-resource "aws_iam_role" "iam_role_analytics_event_lambda" {
-  name = "${module.workspace.organization}-analytics-event-${module.workspace.environment}"
+resource "aws_iam_role" "iam_role_analytics_bravium_lambda" {
+  name = "${module.workspace.organization}-analytics-bravium-${module.workspace.environment}"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -19,8 +19,8 @@ resource "aws_iam_role" "iam_role_analytics_event_lambda" {
   })
 }
 
-resource "aws_iam_policy" "iam_policy_analytics_event_lambda" {
-  name   = "${module.workspace.organization}-analytics-event-${module.workspace.environment}"
+resource "aws_iam_policy" "iam_policy_analytics_bravium_lambda" {
+  name   = "${module.workspace.organization}-analytics-bravium-${module.workspace.environment}"
   policy = <<EOT
 {
   "Version": "2012-10-17",
@@ -72,8 +72,8 @@ EOT
 }
 
 
-resource "aws_iam_policy_attachment" "analytics_event_policy_attach" {
-  name       = "${module.workspace.organization}-analytics-event-lambda-policy-attach-${module.workspace.environment}"
-  roles      = [aws_iam_role.iam_role_analytics_event_lambda.name]
-  policy_arn = aws_iam_policy.iam_policy_analytics_event_lambda.arn
+resource "aws_iam_policy_attachment" "analytics_bravium_policy_attach" {
+  name       = "${module.workspace.organization}-analytics-bravium-lambda-policy-attach-${module.workspace.environment}"
+  roles      = [aws_iam_role.iam_role_analytics_bravium_lambda.name]
+  policy_arn = aws_iam_policy.iam_policy_analytics_bravium_lambda.arn
 }

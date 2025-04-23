@@ -131,7 +131,8 @@ resource "aws_iam_policy" "redshift_policy" {
                 "glue:CreateDatabase",
                 "glue:GetTable",
                 "glue:GetTables",
-                "glue:UpdateDatabase"
+                "glue:UpdateDatabase",
+                "glue:GetPartitions"
             ],
             "Resource": [
                 "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:catalog",
