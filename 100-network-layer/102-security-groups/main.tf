@@ -147,6 +147,37 @@ resource "aws_security_group_rule" "ingress_redshift_sg" {
   security_group_id = aws_security_group.redshift_sg.id
 }
 
+resource "aws_security_group_rule" "ingress_openmetadata_redshift_sg" {
+  type    = "ingress"
+  from_port = 0
+  to_port = 65535
+  protocol = "-1"
+  source_security_group_id = aws_security_group.openmetadata_sg.id
+  security_group_id = aws_security_group.redshift_sg.id
+}
+
+
+
+resource "aws_security_group_rule" "ingress_allow_redshift_self_sg" {
+  type    = "ingress"
+  from_port = 0
+  to_port = 5439
+  protocol = "tcp"
+  source_security_group_id = aws_security_group.redshift_sg.id
+  security_group_id = aws_security_group.redshift_sg.id
+}
+
+
+
+######## FAZER ISSO PARA PERMITIR O BASTION. PRECISA PASSAR O SG DO BASTION ############
+# esource "aws_security_group_rule" "ingress_allow_redshift_from_external_sg" {
+#   type    = "ingress"
+#   from_port = 0
+#   to_port = 5439
+#   protocol = "tcp"
+#   source_security_group_id = aws_security_group.redshift_sg.id
+#   security_group_id = aws_security_group.redshift_sg.id
+# }
 
 
 ######################################################################################################################

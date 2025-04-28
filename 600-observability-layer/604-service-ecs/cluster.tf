@@ -36,6 +36,9 @@ resource "aws_launch_template" "ec2_configuration" {
   instance_type          = var.instance_type
   name                   = "${module.workspace.organization}-${var.prefix}-template-${module.workspace.environment}"
   vpc_security_group_ids = ["${data.aws_ssm_parameter.security_group_id.value}"]
+  tags = {
+    Name = "${module.workspace.organization}-${var.prefix}-template-${module.workspace.environment}"
+  }
   user_data = base64encode(<<-EOF
   #!/bin/bash
   echo ECS_CLUSTER=${aws_ecs_cluster.ecs_cluster.name} >> /etc/ecs/ecs.config;

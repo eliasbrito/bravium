@@ -28,8 +28,6 @@ def lambda_handler(event, context):
     
     # Listas para armazenar os itens filtrados
     ecs_items = []
-    glue_items = []
-    glue_iceberg_items = []
     lambda_items = []
 
     # Scan all table
@@ -54,8 +52,6 @@ def lambda_handler(event, context):
         
         # Verifica se o force_run é 'S', se sim, processa todos os itens independentemente
         if force_run == "S":
-            glue_items.append(item) if item["process_service"] == "glue" else None
-            glue_iceberg_items.append(item) if item["process_service"] == "glue_iceberg" else None
             lambda_items.append(item) if item["process_service"] == "lambda" else None
             ecs_items.append(item) if item["process_service"] == "ecs" else None
         else:
@@ -74,24 +70,32 @@ def lambda_handler(event, context):
 
             print(f"timediff {time_diff}, period {period}")    
             
-            # Só adiciona os itens nas listas se a condição de tempo for atendida
-            if time_diff >= period:
-                if item["process_service"] == "glue":
-                    glue_items.append(item)
-                elif item["process_service"] == "glue_iceberg":
-                    glue_iceberg_items.append(item)
-                elif item["process_service"] == "lambda":
+            # # Só adiciona os itens nas listas se a condição de tempo for atendida
+            # if time_diff >= period:
+            #     if item["process_service"] == "lambda":
+            #         lambda_items.append(item)
+            #     elif item["process_service"] == "ecs":
+            #         ecs_items.append(item)
+            
+            # # Verifica se o item é do tipo "lambda" e se a última execução foi há mais de 24 horas
+            # if item["process_service"] == "lambda":
+            #     if time_diff >= timedelta(days=1):  # Verifica se a última execução foi maior que 24 horas
+            #         # Muda o process_service para "ecs" e adiciona na lista ecs_items
+            #         item["process_service"] = "ecs"
+            #         ecs_items.append(item)  # Adiciona na lista ecs_items
+            #         continue  # Não adiciona o item na lista lambda_items
+
+            if time_diff >= timedelta(days=1) and item["process_service"] == "lambda":
+                # Converte para ECS e adiciona apenas em ecs_items
+                item["process_service"] = "ecs"
+                ecs_items.append(item)
+            elif time_diff >= period:
+                # Adiciona conforme o tipo original (sem converter)
+                if item["process_service"] == "lambda":
                     lambda_items.append(item)
                 elif item["process_service"] == "ecs":
                     ecs_items.append(item)
-            
-            # Verifica se o item é do tipo "lambda" e se a última execução foi há mais de 24 horas
-            if item["process_service"] == "lambda":
-                if time_diff >= timedelta(days=1):  # Verifica se a última execução foi maior que 24 horas
-                    # Muda o process_service para "ecs" e adiciona na lista ecs_items
-                    item["process_service"] = "ecs"
-                    ecs_items.append(item)  # Adiciona na lista ecs_items
-                    continue  # Não adiciona o item na lista lambda_items
+
 
     # Exibindo os itens filtrados
     print(f"ECS: {ecs_items}")
@@ -99,22 +103,10 @@ def lambda_handler(event, context):
     
     # Criando o evento para o processo de ingestão de dados
     ingestion_event = {
-        "process_glue": glue_items,
-        "process_glue_iceberg": glue_iceberg_items,
         "process_lambda": lambda_items,
-        "process_ecs": ecs_items
+        "process_ecs": ecs_items,
+        "ambev_processing": "true"
     }
 
-    # ingestion_event = {
-    #     key: value
-    #     for key, value in {
-    #         "process_glue": glue_items,
-    #         "process_glue_iceberg": glue_iceberg_items,
-    #         "process_lambda": lambda_items,
-    #         "process_ecs": ecs_items
-    #     }.items()
-    #     if value  # Adiciona no evento apenas os serviços com itens
-    # }
-    
     logger.info("Event for ingestion created based on Dynamodb parameters")
     return ingestion_event

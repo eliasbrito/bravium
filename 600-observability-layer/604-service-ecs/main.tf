@@ -38,6 +38,9 @@ data "aws_secretsmanager_secret_version" "rds_secrets" {
 data "aws_ssm_parameter" "security_group_id" {
   name = "/${module.workspace.environment}/openmetadata-sg/id"
 }
+data "aws_security_group" "bastion_redshift_sg" {
+  name   = "${module.workspace.organization}-bastion-redshift-sg-${module.workspace.environment}"
+ }
 data "aws_caller_identity" "current" {}
 
 locals {
@@ -55,3 +58,12 @@ resource "aws_ssm_parameter" "auto_scalling_group_id" {
   value = aws_autoscaling_group.auto_scalling_group.name
   type  = "String"
 }
+
+# resource "aws_security_group_rule" "ingress_openmetadata_bastion_sg" {
+#   type    = "ingress"
+#   from_port = 5439
+#   to_port = 5439  
+#   protocol = "tcp"
+#   source_security_group_id = data.aws_ssm_parameter.security_group_id.value
+#   security_group_id = data.bastion_redshift_sg.id
+# }
