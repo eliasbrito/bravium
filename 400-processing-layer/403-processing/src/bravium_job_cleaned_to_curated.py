@@ -218,12 +218,7 @@ for item in itens_dynamo:
                 """
             process_table(spark, table, destination_bucket_path, curated_database, column_insert, extraction_type, query, primary_keys=primary_keys)
 
-            #df = spark.sql(query)
-            #df.show(5)  
-            #iceberg_schema = get_schema_for_iceberg(df)
-            #spark.sql(f"CREATE DATABASE IF NOT EXISTS glue_catalog.{curated_database}")
-            #create_iceberg_table_if_not_exists(curated_database, table, iceberg_schema, destination_bucket_path)
-            #upsert_data(df, database=curated_database, table=table, primary_keys=primary_keys)
+ 
             
             
     except Exception as e:

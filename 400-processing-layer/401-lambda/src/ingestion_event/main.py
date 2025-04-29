@@ -70,21 +70,6 @@ def lambda_handler(event, context):
 
             print(f"timediff {time_diff}, period {period}")    
             
-            # # Só adiciona os itens nas listas se a condição de tempo for atendida
-            # if time_diff >= period:
-            #     if item["process_service"] == "lambda":
-            #         lambda_items.append(item)
-            #     elif item["process_service"] == "ecs":
-            #         ecs_items.append(item)
-            
-            # # Verifica se o item é do tipo "lambda" e se a última execução foi há mais de 24 horas
-            # if item["process_service"] == "lambda":
-            #     if time_diff >= timedelta(days=1):  # Verifica se a última execução foi maior que 24 horas
-            #         # Muda o process_service para "ecs" e adiciona na lista ecs_items
-            #         item["process_service"] = "ecs"
-            #         ecs_items.append(item)  # Adiciona na lista ecs_items
-            #         continue  # Não adiciona o item na lista lambda_items
-
             if time_diff >= timedelta(days=1) and item["process_service"] == "lambda":
                 # Converte para ECS e adiciona apenas em ecs_items
                 item["process_service"] = "ecs"
