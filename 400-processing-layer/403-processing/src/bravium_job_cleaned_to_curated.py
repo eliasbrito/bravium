@@ -1,8 +1,10 @@
 from pyspark.context import SparkContext
 from pyspark.sql import SparkSession
 #
-from pyspark.sql import DataFrame
-from pyspark.sql import functions as F
+# Pyspark imports
+from pyspark.sql import SparkSession
+from pyspark.context import SparkContext
+from pyspark.sql.functions import col, date_format
 #from iceberg_functions import get_schema_for_iceberg
 from awsglue.dynamicframe import DynamicFrame
 from typing import Tuple
@@ -70,27 +72,33 @@ def get_schema_for_iceberg(df):
 
     return iceberg_schema
 
-def create_iceberg_table_if_not_exists(database, table, iceberg_schema, destination_bucket_path, partition_column_name=None):
-    """Função para criar tabela iceberg caso não exista no glue data catalog
+def create_iceberg_table_if_not_exists(database, table, iceberg_schema, destination_bucket_path, partition_columns=None):
+    """
+    Função para criar tabela Iceberg particionada por múltiplas colunas no Glue Data Catalog.
 
     Args:
-        table (string): Nome da tabela
-        iceber_schema (string): String com o esquema da tabela no formato exigido pelo iceberg
-        destination_bucket_path (string): Caminho de destino para o bucket correto
-        partition_column_name (string): Nome da coluna de particionamento
+        database (str): Nome do banco de dados no Glue.
+        table (str): Nome da tabela.
+        iceberg_schema (str): String com o esquema da tabela no formato exigido pelo Iceberg.
+        destination_bucket_path (str): Caminho de destino no bucket.
+        partition_columns (list[str], opcional): Lista com nomes das colunas para particionamento.
     """
     print(f"Criando Tabela {table}")
 
     _partition_text = ""
-    if partition_column_name:
-        _partition_text = f"""PARTITIONED BY ({partition_column_name})"""
+    if partition_columns:
+        partition_columns_str = ", ".join(partition_columns)
+        _partition_text = f"PARTITIONED BY ({partition_columns_str})"
+    print(f"partition_text {_partition_text}")
+
     spark.sql(f"""
-            CREATE TABLE IF NOT EXISTS glue_catalog.{database}.{table} (
+        CREATE TABLE IF NOT EXISTS glue_catalog.{database}.{table} (
             {iceberg_schema}
-            ) USING iceberg
-            {_partition_text}
-            LOCATION '{destination_bucket_path}/{table}/'
-        """)
+        )
+        USING iceberg
+        {_partition_text}
+        LOCATION '{destination_bucket_path}/{table}/'
+    """)
     
 def upsert_data(df, database, table, primary_keys):
     df.createOrReplaceTempView("s")
@@ -110,6 +118,7 @@ def upsert_data(df, database, table, primary_keys):
         FROM s
     """)
 
+
 def camel_to_snake(name):
     # Adiciona underscore antes de letras maiúsculas -> exceto no começo
     s1 = re.sub('(.)([A-Z][a-z]+)', r'\1_\2', name)
@@ -117,18 +126,40 @@ def camel_to_snake(name):
     s2 = re.sub('([a-z0-9])([A-Z])', r'\1_\2', s1)
     return s2.lower()
 
+def process_table(spark, table_name_on_catalog, destination_bucket_path, curated_database_name, date_colum_reference, extraction_type, query, primary_keys):
+    # Set overwrite mode based on extraction type
+
+    print('Table name:', table_name_on_catalog)
+    print('Extraction type:', extraction_type)
+    print('Date column reference:', date_colum_reference)
+
+    df = spark.sql(query)
+
+
+    spark.conf.set("spark.sql.sources.partitionOverwriteMode", "dynamic")
+        
+    new_colun_year = f"{date_colum_reference}_year"
+    new_colun_month = f"{date_colum_reference}_month"
+    new_colun_day = f"{date_colum_reference}_day"
+    partition_columns = [new_colun_year, new_colun_month, new_colun_day]
+
+    df = df.withColumn(new_colun_year, date_format(col(date_colum_reference), "yyyy"))
+    df = df.withColumn(new_colun_month, date_format(col(date_colum_reference), "yyyyMM"))
+    df = df.withColumn(new_colun_day, date_format(col(date_colum_reference), "yyyyMMdd"))
+
+    df = df.repartition(new_colun_year, new_colun_month, new_colun_day)
+        
+    iceberg_schema = get_schema_for_iceberg(df)
+    spark.sql(f"CREATE DATABASE IF NOT EXISTS glue_catalog.{curated_database_name}")
+       
+    create_iceberg_table_if_not_exists(curated_database_name, table_name_on_catalog, iceberg_schema, destination_bucket_path,partition_columns=partition_columns)
+    upsert_data(df, database=curated_database_name, table=table_name_on_catalog, primary_keys=primary_keys)
+
 # Lê os itens da tabela Dynamo
 itens_dynamo = ler_todos_os_itens(tabela_dynamo)
 
-#
 # Glue client
 glue_client = boto3.client("glue", region_name='us-east-1')
-print(glue_client)
-REDSHIFT_SCHEMA_NAME = 'bravium-dl-schema'
-S3_PATH_SUPPORT = 's3://bravium-dl-support-us-east-1-532931296774-dev'
-REDSHIFT_CONNECTION_NAME = 'bravium-dl-redshift-cluster-connection-dev'
-#unique_key = source["unique_key"]
-#
 
 # Processa cada item
 for item in itens_dynamo:
@@ -185,12 +216,14 @@ for item in itens_dynamo:
                             AND {column_insert} <= TIMESTAMP('{dtfim}')
                     
                 """
-            df = spark.sql(query)
-            df.show(5)  
-            iceberg_schema = get_schema_for_iceberg(df)
-            spark.sql(f"CREATE DATABASE IF NOT EXISTS glue_catalog.{curated_database}")
-            create_iceberg_table_if_not_exists(curated_database, table, iceberg_schema, destination_bucket_path)
-            upsert_data(df, database=curated_database, table=table, primary_keys=primary_keys)
+            process_table(spark, table, destination_bucket_path, curated_database, column_insert, extraction_type, query, primary_keys=primary_keys)
+
+            #df = spark.sql(query)
+            #df.show(5)  
+            #iceberg_schema = get_schema_for_iceberg(df)
+            #spark.sql(f"CREATE DATABASE IF NOT EXISTS glue_catalog.{curated_database}")
+            #create_iceberg_table_if_not_exists(curated_database, table, iceberg_schema, destination_bucket_path)
+            #upsert_data(df, database=curated_database, table=table, primary_keys=primary_keys)
             
             
     except Exception as e:
