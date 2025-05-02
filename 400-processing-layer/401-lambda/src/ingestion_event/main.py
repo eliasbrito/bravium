@@ -35,11 +35,14 @@ def lambda_handler(event, context):
         dynamodb_client, DYNAMO_TABLE_NAME_CONFIG_INGESTION
     )
     
+    ambev_processing = False
+    
     # Processamento dos itens
     for item in items:
         last_execution_date = item.get("last_execution_date")
         extraction_period = item.get("extraction_period")
         force_run = item.get("force_run")
+
         
         print(f"last_execution_date  {last_execution_date}, extraction_period {extraction_period}, force_run {force_run}")
         
@@ -53,7 +56,9 @@ def lambda_handler(event, context):
         # Verifica se o force_run é 'S', se sim, processa todos os itens independentemente
         if force_run == "S":
             lambda_items.append(item) if item["process_service"] == "lambda" else None
-            ecs_items.append(item) if item["process_service"] == "ecs" else None
+            if item["process_service"] == "ecs":
+                ecs_items.append(item)
+                ambev_processing = True
         else:
             # Calcula o intervalo entre a data atual e a última execução
             last_exec_time = datetime.strptime(last_execution_date, "%Y-%m-%d %H:%M:%S")
@@ -80,6 +85,7 @@ def lambda_handler(event, context):
                     lambda_items.append(item)
                 elif item["process_service"] == "ecs":
                     ecs_items.append(item)
+                    ambev_processing = True
 
 
     # Exibindo os itens filtrados
@@ -90,7 +96,7 @@ def lambda_handler(event, context):
     ingestion_event = {
         "process_lambda": lambda_items,
         "process_ecs": ecs_items,
-        "ambev_processing": "true"
+        "ambev_processing": ambev_processing
     }
 
     logger.info("Event for ingestion created based on Dynamodb parameters")

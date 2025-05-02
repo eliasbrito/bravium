@@ -144,303 +144,316 @@ resource "aws_sfn_state_machine" "state_machine" {
 
   definition = jsonencode(
         {
-      "Comment": "A description of my state machine",
-      "QueryLanguage": "JSONata",
-      "StartAt": "Lambda Invoke",
-      "States": {
-        "Glue Jobs Processing": {
-          "Branches": [
-            {
-              "StartAt": "Ambev Raw to Cleaned",
-              "States": {
-                "Ambev Cleaned to Curated": {
-                  "Arguments": {
-                    "JobName": "${data.aws_ssm_parameter.ambev_cleaned_to_curated_job_name.value}"
-                  },
-                  "Next": "Start Ambev Curated Crawler",
-                  "Resource": "arn:aws:states:::glue:startJobRun.sync",
-                  "Type": "Task"
-                },
-                "Ambev Parallel Success": {
-                  "Type": "Succeed"
-                },
-                "Ambev Raw to Cleaned": {
-                  "Arguments": {
-                    "JobName": "${data.aws_ssm_parameter.ambev_raw_to_cleaned_job_name.value}"
-                  },
-                  "Next": "Start Ambev Cleaned Crawler",
-                  "Resource": "arn:aws:states:::glue:startJobRun.sync",
-                  "Type": "Task"
-                },
-                "Choice Ambev Cleaned Crawler Execution": {
-                  "Choices": [
-                    {
-                      "Next": "Ambev Cleaned to Curated",
-                      "Condition": "{% ($states.input.Crawler.State) = (\"READY\") %}"
-                    }
-                  ],
-                  "Default": "Cleaned Waits",
-                  "Type": "Choice"
-                },
-                "Choice Ambev Curated Crawler Execution": {
-                  "Choices": [
-                    {
-                      "Condition": "{% ($states.input.Crawler.State) = (\"READY\") %}",
-                      "Next": "Load Ambev Redshift"
-                    }
-                  ],
-                  "Default": "Curated Waits",
-                  "Type": "Choice"
-                },
-                "Load Ambev Redshift": {
-                  "Type": "Task",
-                  "Resource": "arn:aws:states:::lambda:invoke",
-                  "Output": "{% $states.result.Payload %}",
-                  "Arguments": {
-                    "FunctionName": "${data.aws_ssm_parameter.analytics_ambev_lambda_function_parameter_arn.value}:$LATEST",
-                    "Payload": "{% $states.input %}"
-                  },
-                  "Retry": [
-                    {
-                      "ErrorEquals": [
-                        "Lambda.ServiceException",
-                        "Lambda.AWSLambdaException",
-                        "Lambda.SdkClientException",
-                        "Lambda.TooManyRequestsException"
+          "Comment": "A description of my state machine",
+          "QueryLanguage": "JSONata",
+          "StartAt": "Lambda Invoke",
+          "States": {
+            "Glue Jobs Processing": {
+              "Branches": [
+                {
+                  "StartAt": "Choice",
+                  "States": {
+                    "Choice": {
+                      "Type": "Choice",
+                      "Choices": [
+                        {
+                          "Next": "Ambev Raw to Cleaned",
+                          "Condition": "{% ($states.input.ambev_processing) = (true) %}"
+                        }
                       ],
-                      "IntervalSeconds": 1,
-                      "MaxAttempts": 3,
-                      "BackoffRate": 2,
-                      "JitterStrategy": "FULL"
-                    }
-                  ],
-                  "Next": "Ambev Parallel Success"
-                },
-                "Cleaned Waits": {
-                  "Next": "Get Ambev Cleaned Crawler",
-                  "Seconds": 30,
-                  "Type": "Wait"
-                },
-                "Curated Waits": {
-                  "Next": "Get Ambev Curated Crawler",
-                  "Seconds": 30,
-                  "Type": "Wait"
-                },
-                "Get Ambev Cleaned Crawler": {
-                  "Arguments": {
-                    "Name": "${data.aws_ssm_parameter.ambev_cleaned_crawler_name.value}"
-                  },
-                  "Next": "Choice Ambev Cleaned Crawler Execution",
-                  "Resource": "arn:aws:states:::aws-sdk:glue:getCrawler",
-                  "Type": "Task"
-                },
-                "Get Ambev Curated Crawler": {
-                  "Arguments": {
-                    "Name": "${data.aws_ssm_parameter.ambev_curated_crawler_name.value}"
-                  },
-                  "Next": "Choice Ambev Curated Crawler Execution",
-                  "Resource": "arn:aws:states:::aws-sdk:glue:getCrawler",
-                  "Type": "Task"
-                },
-                "Start Ambev Cleaned Crawler": {
-                  "Arguments": {
-                    "Name": "${data.aws_ssm_parameter.ambev_cleaned_crawler_name.value}"
-                  },
-                  "Next": "Get Ambev Cleaned Crawler",
-                  "Resource": "arn:aws:states:::aws-sdk:glue:startCrawler",
-                  "Type": "Task"
-                },
-                "Start Ambev Curated Crawler": {
-                  "Arguments": {
-                    "Name": "${data.aws_ssm_parameter.ambev_curated_crawler_name.value}"
-                  },
-                  "Next": "Get Ambev Curated Crawler",
-                  "Resource": "arn:aws:states:::aws-sdk:glue:startCrawler",
-                  "Type": "Task"
-                }
-              }
-            },
-            {
-              "StartAt": "Bravium Raw to Cleaned",
-              "States": {
-                "Bravium Cleaned to Curated": {
-                  "Arguments": {
-                    "JobName": "${data.aws_ssm_parameter.bravium_cleaned_to_curated_job_name.value}"
-                  },
-                  "Resource": "arn:aws:states:::glue:startJobRun.sync",
-                  "Type": "Task",
-                  "Next": "Load Bravium Redshift"
-                },
-                "Load Bravium Redshift": {
-                  "Type": "Task",
-                  "Resource": "arn:aws:states:::lambda:invoke",
-                  "Output": "{% $states.result.Payload %}",
-                  "Arguments": {
-                    "FunctionName": "${data.aws_ssm_parameter.analytics_bravium_lambda_function_parameter_arn.value}:$LATEST",
-                    "Payload": "{% $states.input %}"
-                  },
-                  "Retry": [
-                    {
-                      "ErrorEquals": [
-                        "Lambda.ServiceException",
-                        "Lambda.AWSLambdaException",
-                        "Lambda.SdkClientException",
-                        "Lambda.TooManyRequestsException"
+                      "Default": "Ambev Parallel Success"
+                    },
+                    "Ambev Cleaned to Curated": {
+                      "Arguments": {
+                        "JobName": "${data.aws_ssm_parameter.ambev_cleaned_to_curated_job_name.value}"
+                      },
+                      "Next": "Start Ambev Curated Crawler",
+                      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+                      "Type": "Task"
+                    },
+                    "Ambev Parallel Success": {
+                      "Type": "Succeed"
+                    },
+                    "Ambev Raw to Cleaned": {
+                      "Arguments": {
+                        "JobName": "${data.aws_ssm_parameter.ambev_raw_to_cleaned_job_name.value}"
+                      },
+                      "Next": "Start Ambev Cleaned Crawler",
+                      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+                      "Type": "Task"
+                    },
+                    "Choice Ambev Cleaned Crawler Execution": {
+                      "Choices": [
+                        {
+                          "Condition": "{% ($states.input.Crawler.State) = (\"READY\") %}",
+                          "Next": "Ambev Cleaned to Curated"
+                        }
                       ],
-                      "IntervalSeconds": 1,
-                      "MaxAttempts": 3,
-                      "BackoffRate": 2,
-                      "JitterStrategy": "FULL"
+                      "Default": "Cleaned Waits",
+                      "Type": "Choice"
+                    },
+                    "Choice Ambev Curated Crawler Execution": {
+                      "Choices": [
+                        {
+                          "Condition": "{% ($states.input.Crawler.State) = (\"READY\") %}",
+                          "Next": "Load Ambev Redshift"
+                        }
+                      ],
+                      "Default": "Curated Waits",
+                      "Type": "Choice"
+                    },
+                    "Cleaned Waits": {
+                      "Next": "Get Ambev Cleaned Crawler",
+                      "Seconds": 30,
+                      "Type": "Wait"
+                    },
+                    "Curated Waits": {
+                      "Next": "Get Ambev Curated Crawler",
+                      "Seconds": 30,
+                      "Type": "Wait"
+                    },
+                    "Get Ambev Cleaned Crawler": {
+                      "Arguments": {
+                        "Name": "${data.aws_ssm_parameter.ambev_cleaned_crawler_name.value}"
+                      },
+                      "Next": "Choice Ambev Cleaned Crawler Execution",
+                      "Resource": "arn:aws:states:::aws-sdk:glue:getCrawler",
+                      "Type": "Task"
+                    },
+                    "Get Ambev Curated Crawler": {
+                      "Arguments": {
+                        "Name": "${data.aws_ssm_parameter.ambev_curated_crawler_name.value}"
+                      },
+                      "Next": "Choice Ambev Curated Crawler Execution",
+                      "Resource": "arn:aws:states:::aws-sdk:glue:getCrawler",
+                      "Type": "Task"
+                    },
+                    "Load Ambev Redshift": {
+                      "Arguments": {
+                        "FunctionName": "${data.aws_ssm_parameter.analytics_ambev_lambda_function_parameter_arn.value}:$LATEST",
+                        "Payload": "{% $states.input %}"
+                      },
+                      "Next": "Ambev Parallel Success",
+                      "Output": "{% $states.result.Payload %}",
+                      "Resource": "arn:aws:states:::lambda:invoke",
+                      "Retry": [
+                        {
+                          "BackoffRate": 2,
+                          "ErrorEquals": [
+                            "Lambda.ServiceException",
+                            "Lambda.AWSLambdaException",
+                            "Lambda.SdkClientException",
+                            "Lambda.TooManyRequestsException"
+                          ],
+                          "IntervalSeconds": 1,
+                          "JitterStrategy": "FULL",
+                          "MaxAttempts": 3
+                        }
+                      ],
+                      "Type": "Task"
+                    },
+                    "Start Ambev Cleaned Crawler": {
+                      "Arguments": {
+                        "Name": "${data.aws_ssm_parameter.ambev_cleaned_crawler_name.value}"
+                      },
+                      "Next": "Get Ambev Cleaned Crawler",
+                      "Resource": "arn:aws:states:::aws-sdk:glue:startCrawler",
+                      "Type": "Task"
+                    },
+                    "Start Ambev Curated Crawler": {
+                      "Arguments": {
+                        "Name": "${data.aws_ssm_parameter.ambev_curated_crawler_name.value}"
+                      },
+                      "Next": "Get Ambev Curated Crawler",
+                      "Resource": "arn:aws:states:::aws-sdk:glue:startCrawler",
+                      "Type": "Task"
                     }
-                  ],
-                  "End": true
+                  }
                 },
-                "Bravium Raw to Cleaned": {
-                  "Arguments": {
-                    "JobName": "${data.aws_ssm_parameter.bravium_raw_to_cleaned_job_name.value}"
-                  },
-                  "Next": "Bravium Cleaned to Curated",
-                  "Resource": "arn:aws:states:::glue:startJobRun.sync",
-                  "Type": "Task"
+                {
+                  "StartAt": "Bravium Raw to Cleaned",
+                  "States": {
+                    "Bravium Cleaned to Curated": {
+                      "Arguments": {
+                        "JobName": "${data.aws_ssm_parameter.bravium_cleaned_to_curated_job_name.value}"
+                      },
+                      "Next": "Load Bravium Redshift",
+                      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+                      "Type": "Task"
+                    },
+                    "Bravium Raw to Cleaned": {
+                      "Arguments": {
+                        "JobName": "${data.aws_ssm_parameter.bravium_raw_to_cleaned_job_name.value}"
+                      },
+                      "Next": "Bravium Cleaned to Curated",
+                      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+                      "Type": "Task"
+                    },
+                    "Load Bravium Redshift": {
+                      "Arguments": {
+                        "FunctionName": "${data.aws_ssm_parameter.analytics_bravium_lambda_function_parameter_arn.value}:$LATEST",
+                        "Payload": "{% $states.input %}"
+                      },
+                      "End": true,
+                      "Output": "{% $states.result.Payload %}",
+                      "Resource": "arn:aws:states:::lambda:invoke",
+                      "Retry": [
+                        {
+                          "BackoffRate": 2,
+                          "ErrorEquals": [
+                            "Lambda.ServiceException",
+                            "Lambda.AWSLambdaException",
+                            "Lambda.SdkClientException",
+                            "Lambda.TooManyRequestsException"
+                          ],
+                          "IntervalSeconds": 1,
+                          "JitterStrategy": "FULL",
+                          "MaxAttempts": 3
+                        }
+                      ],
+                      "Type": "Task"
+                    }
+                  }
                 }
-              }
-            }
-          ],
-          "Type": "Parallel",
-          "End": true
-        },
-        "Lambda Invoke": {
-          "Arguments": {
-            "FunctionName": "${data.aws_ssm_parameter.ingestion_event_lambda_function.value}:$LATEST",
-            "Payload": "{% $states.input %}"
-          },
-          "Next": "Parallel",
-          "Output": "{% $states.result.Payload %}",
-          "Resource": "arn:aws:states:::lambda:invoke",
-          "Retry": [
-            {
-              "BackoffRate": 2,
-              "ErrorEquals": [
-                "Lambda.ServiceException",
-                "Lambda.AWSLambdaException",
-                "Lambda.SdkClientException",
-                "Lambda.TooManyRequestsException"
               ],
-              "IntervalSeconds": 1,
-              "JitterStrategy": "FULL",
-              "MaxAttempts": 3
-            }
-          ],
-          "Type": "Task"
-        },
-        "Parallel": {
-          "Branches": [
-            {
-              "StartAt": "Bravium",
-              "States": {
-                "Bravium": {
-                  "End": true,
-                  "ItemProcessor": {
-                    "ProcessorConfig": {
-                      "Mode": "INLINE"
-                    },
-                    "StartAt": "Lambda Bravium",
-                    "States": {
-                      "Lambda Bravium": {
-                        "Arguments": {
-                          "FunctionName": "${data.aws_ssm_parameter.extraction_bravium_lambda_function.value}:$LATEST",
-                          "Payload": "{% $states.input %}"
-                        },
-                        "End": true,
-                        "Output": "{% $states.result.Payload %}",
-                        "Resource": "arn:aws:states:::lambda:invoke",
-                        "Retry": [
-                          {
-                            "BackoffRate": 2,
-                            "ErrorEquals": [
-                              "Lambda.ServiceException",
-                              "Lambda.AWSLambdaException",
-                              "Lambda.SdkClientException",
-                              "Lambda.TooManyRequestsException"
-                            ],
-                            "IntervalSeconds": 1,
-                            "JitterStrategy": "FULL",
-                            "MaxAttempts": 3
-                          }
-                        ],
-                        "Type": "Task"
-                      }
-                    }
-                  },
-                  "Items": "{% ($states.input.process_lambda) %}",
-                  "MaxConcurrency": 6,
-                  "Type": "Map"
-                }
-              }
+              "End": true,
+              "Type": "Parallel",
+              "Output": "{% $states.input %}",
+              "Arguments": "{% $states.input %}"
             },
-            {
-              "StartAt": "Ambev ou Bravium",
-              "States": {
-                "Ambev ou Bravium": {
-                  "End": true,
-                  "ItemProcessor": {
-                    "ProcessorConfig": {
-                      "Mode": "INLINE"
-                    },
-                    "StartAt": "ECS Load Raw Layer",
-                    "States": {
-                      "ECS Load Raw Layer": {
-                        "Arguments": {
-                          "Cluster": "${data.aws_ssm_parameter.ssm_param_ecs_cluster.value}",
-                          "LaunchType": "FARGATE",
-                          "NetworkConfiguration": {
-                            "AwsvpcConfiguration": {
-                              "AssignPublicIp": "ENABLED",
-                              "SecurityGroups": [
-                                "${var.security_group_sql_conn}"
-                              ],
-                              "Subnets": [
-                                for idx in range(0, 2) : data.aws_ssm_parameter.private_subnets[idx].value
-                              ]
-                            }
-                          },
-                          "Overrides": {
-                            "ContainerOverrides": [
-                              {
-                                "Environment": [
-                                  {
-                                    "Name": "INPUT",
-                                    "Value": "{% $string($states.input) %}"
-                                  },
-                                  {
-                                    "Name": "TASK_TOKEN_ENV_VARIABLE",
-                                    "Value": "{% $states.context.Task.Token %}"
-                                  }
-                                ],
-                                "Name": "${module.workspace.organization}-ecs-extraction-${module.workspace.environment}"
-                              }
-                            ]
-                          },
-                          "TaskDefinition": "${data.aws_ssm_parameter.aws_ecs_task_definition.value}"
-                        },
-                        "End": true,
-                        "Resource": "arn:aws:states:::ecs:runTask.sync",
-                        "Type": "Task"
-                      }
-                    }
-                  },
-                  "Items": "{% ($states.input.process_ecs) %}",
-                  "MaxConcurrency": 4,
-                  "Type": "Map"
+            "Lambda Invoke": {
+              "Arguments": {
+                "FunctionName": "${data.aws_ssm_parameter.ingestion_event_lambda_function.value}:$LATEST",
+                "Payload": "{% $states.input %}"
+              },
+              "Next": "Parallel",
+              "Output": "{% $states.result.Payload %}",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Retry": [
+                {
+                  "BackoffRate": 2,
+                  "ErrorEquals": [
+                    "Lambda.ServiceException",
+                    "Lambda.AWSLambdaException",
+                    "Lambda.SdkClientException",
+                    "Lambda.TooManyRequestsException"
+                  ],
+                  "IntervalSeconds": 1,
+                  "JitterStrategy": "FULL",
+                  "MaxAttempts": 3
                 }
-              }
+              ],
+              "Type": "Task"
+            },
+            "Parallel": {
+              "Branches": [
+                {
+                  "StartAt": "Bravium",
+                  "States": {
+                    "Bravium": {
+                      "End": true,
+                      "ItemProcessor": {
+                        "ProcessorConfig": {
+                          "Mode": "INLINE"
+                        },
+                        "StartAt": "Lambda Bravium",
+                        "States": {
+                          "Lambda Bravium": {
+                            "Arguments": {
+                              "FunctionName": "${data.aws_ssm_parameter.extraction_bravium_lambda_function.value}:$LATEST",
+                              "Payload": "{% $states.input %}"
+                            },
+                            "End": true,
+                            "Output": "{% $states.result.Payload %}",
+                            "Resource": "arn:aws:states:::lambda:invoke",
+                            "Retry": [
+                              {
+                                "BackoffRate": 2,
+                                "ErrorEquals": [
+                                  "Lambda.ServiceException",
+                                  "Lambda.AWSLambdaException",
+                                  "Lambda.SdkClientException",
+                                  "Lambda.TooManyRequestsException"
+                                ],
+                                "IntervalSeconds": 1,
+                                "JitterStrategy": "FULL",
+                                "MaxAttempts": 3
+                              }
+                            ],
+                            "Type": "Task"
+                          }
+                        }
+                      },
+                      "Items": "{% ($states.input.process_lambda) %}",
+                      "MaxConcurrency": 6,
+                      "Type": "Map"
+                    }
+                  }
+                },
+                {
+                  "StartAt": "Ambev ou Bravium",
+                  "States": {
+                    "Ambev ou Bravium": {
+                      "End": true,
+                      "ItemProcessor": {
+                        "ProcessorConfig": {
+                          "Mode": "INLINE"
+                        },
+                        "StartAt": "ECS Load Raw Layer",
+                        "States": {
+                          "ECS Load Raw Layer": {
+                            "Arguments": {
+                              "Cluster": "${data.aws_ssm_parameter.ssm_param_ecs_cluster.value}",
+                              "LaunchType": "FARGATE",
+                              "NetworkConfiguration": {
+                                "AwsvpcConfiguration": {
+                                  "AssignPublicIp": "ENABLED",
+                                  "SecurityGroups": [
+                                    "${var.security_group_sql_conn}"
+                                  ],
+                                  "Subnets": [
+                                    for idx in range(0, 2) : data.aws_ssm_parameter.private_subnets[idx].value
+                                  ]
+                                }
+                              },
+                              "Overrides": {
+                                "ContainerOverrides": [
+                                  {
+                                    "Environment": [
+                                      {
+                                        "Name": "INPUT",
+                                        "Value": "{% $string($states.input) %}"
+                                      },
+                                      {
+                                        "Name": "TASK_TOKEN_ENV_VARIABLE",
+                                        "Value": "{% $states.context.Task.Token %}"
+                                      }
+                                    ],
+                                    "Name": "${module.workspace.organization}-ecs-extraction-${module.workspace.environment}"
+                                  }
+                                ]
+                              },
+                              "TaskDefinition": "${data.aws_ssm_parameter.aws_ecs_task_definition.value}"
+                            },
+                            "End": true,
+                            "Resource": "arn:aws:states:::ecs:runTask.sync",
+                            "Type": "Task"
+                          }
+                        }
+                      },
+                      "Items": "{% ($states.input.process_ecs) %}",
+                      "MaxConcurrency": 4,
+                      "Type": "Map"
+                    }
+                  }
+                }
+              ],
+              "Next": "Glue Jobs Processing",
+              "Type": "Parallel",
+              "Output": "{% $states.input %}"
             }
-          ],
-          "Next": "Glue Jobs Processing",
-          "Type": "Parallel"
+          }
         }
-      }
-    }
   )
 }
 

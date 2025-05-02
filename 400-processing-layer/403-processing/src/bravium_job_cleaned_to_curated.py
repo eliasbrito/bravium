@@ -72,6 +72,42 @@ def get_schema_for_iceberg(df):
 
     return iceberg_schema
 
+def column_evolution(spark, source_df, database, table):
+    """Função para verificar se existem novas colunas na tabela e adicionam à tabela do iceberg
+
+    Args:
+        source_df (pyspark.sql.dataframe.DataFrame): Dataframe que está chegando da origem
+        table (string): tabela que está sendo tratada
+    """
+
+    dest_df = spark.sql(f"SELECT * FROM glue_catalog.{database}.{table} limit 1")
+
+    source_schema = get_schema_for_iceberg(source_df)
+    dest_schema = get_schema_for_iceberg(dest_df)
+
+    source = source_schema.split(", ")
+    dest = dest_schema.split(", ")
+
+    source_list = [item.split(" ")[0] for item in source]
+    dest_list = [item.split(" ")[0] for item in dest]
+
+    diff = list(set(source_list) - set(dest_list))
+    print('Colunas novas: ', diff)
+    if diff:
+        new_columns = []
+
+        for column in diff:
+            for item in source:
+                if column == item.split(" ")[0]:
+                    new_columns.append(f"{column} {item.split(' ')[1]}")
+
+
+        columns_add = ", ".join(new_columns)
+
+        query = f'ALTER TABLE glue_catalog.{database}.{table} ADD COLUMNS ({columns_add})'
+
+        spark.sql(query)
+
 def create_iceberg_table_if_not_exists(database, table, iceberg_schema, destination_bucket_path, partition_columns=None):
     """
     Função para criar tabela Iceberg particionada por múltiplas colunas no Glue Data Catalog.
@@ -153,6 +189,7 @@ def process_table(spark, table_name_on_catalog, destination_bucket_path, curated
     spark.sql(f"CREATE DATABASE IF NOT EXISTS glue_catalog.{curated_database_name}")
        
     create_iceberg_table_if_not_exists(curated_database_name, table_name_on_catalog, iceberg_schema, destination_bucket_path,partition_columns=partition_columns)
+    column_evolution(spark, df, curated_database_name, table_name_on_catalog)
     upsert_data(df, database=curated_database_name, table=table_name_on_catalog, primary_keys=primary_keys)
 
 # Lê os itens da tabela Dynamo

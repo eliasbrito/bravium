@@ -116,6 +116,42 @@ def camel_to_snake(name):
     s2 = re.sub('([a-z0-9])([A-Z])', r'\1_\2', s1)
     return s2.lower()
 
+def column_evolution(spark, source_df, database, table):
+    """Função para verificar se existem novas colunas na tabela e adicionam à tabela do iceberg
+
+    Args:
+        source_df (pyspark.sql.dataframe.DataFrame): Dataframe que está chegando da origem
+        table (string): tabela que está sendo tratada
+    """
+
+    dest_df = spark.sql(f"SELECT * FROM glue_catalog.{database}.{table} limit 1")
+
+    source_schema = get_schema_for_iceberg(source_df)
+    dest_schema = get_schema_for_iceberg(dest_df)
+
+    source = source_schema.split(", ")
+    dest = dest_schema.split(", ")
+
+    source_list = [item.split(" ")[0] for item in source]
+    dest_list = [item.split(" ")[0] for item in dest]
+
+    diff = list(set(source_list) - set(dest_list))
+    print('Colunas novas: ', diff)
+    if diff:
+        new_columns = []
+
+        for column in diff:
+            for item in source:
+                if column == item.split(" ")[0]:
+                    new_columns.append(f"{column} {item.split(' ')[1]}")
+
+
+        columns_add = ", ".join(new_columns)
+
+        query = f'ALTER TABLE glue_catalog.{database}.{table} ADD COLUMNS ({columns_add})'
+
+        spark.sql(query)
+
 def process_table(spark, table_name_on_catalog, source_file_path, destination_bucket_path, cleaned_database_name, date_colum_reference, extraction_type, primary_keys):
     # Set overwrite mode based on extraction type
 
@@ -142,6 +178,7 @@ def process_table(spark, table_name_on_catalog, source_file_path, destination_bu
     spark.sql(f"CREATE DATABASE IF NOT EXISTS glue_catalog.{cleaned_database}")
         
     create_iceberg_table_if_not_exists(cleaned_database_name, table_name_on_catalog, iceberg_schema, destination_bucket_path,partition_columns=partition_columns)
+    column_evolution(spark, df, cleaned_database_name, table_name_on_catalog)
     upsert_data(df, database=cleaned_database_name, table=table_name_on_catalog, primary_keys=primary_keys)
 
 
