@@ -23,7 +23,7 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 logger = logging.getLogger(__name__)
 
 
-def full_load_extraction(connection_parameters, table_name, raw_bucket_name, source_name, region_name,  chunk_size):
+def full_load_extraction(connection_parameters, table_name, raw_bucket_name, source_name, region_name,  chunk_size, pk, sk):
     """Função dedicada a implementação da extração completa de dados históricos das tabelas do banco de dados
     mssql que são carregadas sempre na totalidade. Não há para essas tabelas campo de controle incremental.
 
@@ -86,6 +86,8 @@ def full_load_extraction(connection_parameters, table_name, raw_bucket_name, sou
         func_help.update_item_dynamodb_processed(
             DYNAMO_TABLE_NAME_CONFIG_INGESTION,
                 dynamodb_client,
+                pk,
+                sk,
                 tabela,
                 banco,
                 execution_date_time, 
@@ -111,7 +113,7 @@ def full_load_extraction(connection_parameters, table_name, raw_bucket_name, sou
 
     return result
 
-def incremental_extraction(execution_date, last_date_time, connection_parameters, table_name, column_insert, column_update, raw_bucket_name, source_name, dtini, dtfim,region_name,chunk_size, extraction_period):
+def incremental_extraction(execution_date, last_date_time, connection_parameters, table_name, column_insert, column_update, raw_bucket_name, source_name, dtini, dtfim,region_name,chunk_size, extraction_period, pk, sk):
     """Função dedicada a implementação da extração incremental dos dados da mssql da Amveb 
     baseado na coluna de data de criação do registro na tabela de origem
 
@@ -144,6 +146,7 @@ def incremental_extraction(execution_date, last_date_time, connection_parameters
         dtini, dtfim = func_help.calculate_load_period(dtini, dtfim, last_date_time, source_name)
         
         chunk_size_int = int(chunk_size)
+        
         # Verificar se column_update existe e montar a query dinamicamente
         if column_update:  # Se column_update tem valor, então pode ser usada na WHERE e ORDER BY
             query = f"""
@@ -222,6 +225,8 @@ def incremental_extraction(execution_date, last_date_time, connection_parameters
         func_help.update_item_dynamodb_processed(
             DYNAMO_TABLE_NAME_CONFIG_INGESTION,
                 dynamodb_client,
+                pk,
+                sk,
                 tabela,
                 banco,
                 execution_date_time, 
@@ -253,15 +258,15 @@ def main():
     task_token = os.environ.get('TASK_TOKEN_ENV_VARIABLE')    
     raw_bucket_name = os.environ['RAW_BUCKET_NAME']
     
-
-
     try:
         step_functions = boto3.client('stepfunctions')
         input_step = json.loads(os.environ.get('INPUT'))
         
-        secret_name =  input_step['secrets_value_name'] # os.environ['SECRET_NAME']
-        source_name = input_step['database'].upper() #os.environ['SOURCE_NAME'].upper()
+        secret_name =  input_step['secrets_value_name'] 
+        source_name = input_step['database'].upper() 
 
+        pk = input_step['pk']
+        sk = input_step['sk']
         table_name = input_step['owner'] + "." + input_step['table_name'] 
         input_execution_date = input_step['last_execution_date']
         columns = input_step["column_updated"]
@@ -297,11 +302,10 @@ def main():
         if not input_execution_date:
             input_execution_date = datetime.now() 
 
-        #result = incremental_extraction(input_extract_date, connection_parameters, table_name, column, raw_bucket_name, source_name, dtype, dtini, dtfim)
         if extraction_type == "incremental":
-            result = incremental_extraction(input_execution_date,last_date_time,connection_parameters,table_name,column_insert, column_update,raw_bucket_name,source_name,dtini, dtfim, region_name,chunk_size, extraction_period)
+            result = incremental_extraction(input_execution_date,last_date_time,connection_parameters,table_name,column_insert, column_update,raw_bucket_name,source_name,dtini, dtfim, region_name,chunk_size, extraction_period, pk, sk)
         else:
-            result = full_load_extraction(connection_parameters,table_name,raw_bucket_name,source_name,region_name, chunk_size)
+            result = full_load_extraction(connection_parameters,table_name,raw_bucket_name,source_name,region_name, chunk_size, pk, sk)
        
         result = {
             "status": "success",

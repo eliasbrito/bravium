@@ -341,6 +341,11 @@ variable dynamodb_table_name {
   default     = "config-ingestion-tables"
 }
 
+variable dynamodb_pk_value {
+  description = "PK value"
+  type        = string
+  default     = "parameters#dl"
+}
 
 ##################################################################################################
 # AMBEV CRAWLER VARIABLES

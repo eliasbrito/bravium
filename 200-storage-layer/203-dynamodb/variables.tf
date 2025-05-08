@@ -16,13 +16,13 @@ variable dynamodb_table_name {
 variable dynamodb_table_hash_key {
   description = "Specifies the hash key (partition key) for the DynamoDB table."
   type        = string
-  default     = "database"
+  default     = "pk"
 }
 
 variable dynamodb_table_range_key {
   description = "Specifies the range key (sort key) for the DynamoDB table."
   type        = string
-  default     = "table_name"
+  default     = "sk"
 }
 
 variable dynamodb_table_billing_mode {

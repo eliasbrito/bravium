@@ -40,26 +40,6 @@ def calculate_load_period(dtini, dtfim, last_extracion_date, database):
 
         brt = pytz.timezone('America/Sao_Paulo')
         exec_date_time = datetime.now(brt)
-
-# esta parte está comentada por que era para levar em consideração a data de início e fim do dynamo como parâmetro, mas por hora mudamos de ideia e será apenas uma referência
-        # if (dtini is None or not dtini) and  (dtfim is None or not dtfim):
-        #     if database == "AMBEV":
-        #         # Convert to datetime
-        #         dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
-        #         dtini = dtini - pd.DateOffset(months=2)
-        #     else:
-        #         dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
-
-        #     dtfim = exec_date_time
-        # elif (dtini is not None and dtini != "") and  (dtfim is None or not dtfim):
-        #     dtfim = exec_date_time
-        # elif (dtini is None or not dtini) and  (dtfim is not None and dtfim != ""):
-        #     if database == "AMBEV":
-        #         # Convert to datetime
-        #         dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
-        #         dtini = dtini - pd.DateOffset(months=2)
-        #     else:
-        #         dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
             
         if database == "AMBEV":
            # Convert to datetime
@@ -79,6 +59,8 @@ def calculate_load_period(dtini, dtfim, last_extracion_date, database):
 def update_item_dynamodb_processed(
     dynamo_table_name: str,
     dynamodb_client: boto3.client,
+    pk: str,
+    sk: str,
     table_name: str,
     database: str,
     execution_date: str,
@@ -113,10 +95,10 @@ def update_item_dynamodb_processed(
         dynamodb_client.update_item(
             TableName=dynamo_table_name,
              Key={
-            'database': {'S': database},  # Partition key
-            'table_name': {'S': table_name}  # Sort key
+            'pk': {'S': pk},  # Partition key
+            'sk': {'S': sk}  # Sort key
             },
-            UpdateExpression= update_expression, # 'SET last_execution_date = :last_execution_date, last_extraction_date = :last_extraction_date',
+            UpdateExpression= update_expression, 
             ExpressionAttributeValues = expression_attribute_values,
         )
         print(

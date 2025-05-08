@@ -4,13 +4,13 @@ Layer responsável pelo deploy da VPC e dos security groups.
 
 ### Recursos criados ###
 
-* _101-vpc_
+* _101-network_
     
-    Fará a criação da VPC com 9 subnets, 3 públicas, 3 privadas e 3 data. O bloco CIDR a ser utilizado deve ser prenchido no tfvars.
+    Fará a criação dos  parâmetros na parameters store para os recursos de vpc e subnets existentes.
 
 * _102-security-groups_
     
-    Fará a criação dos security groups que utilizaremos nas camadas seguintes. Será criado um security group para o Lambda e um para o ECS Fargate que são responsáveis pelo processo de coleta dos dados na origem.
+    Fará a criação dos security groups que utilizaremos nas camadas seguintes. Será criado um security group para o Lambda e um para o ECS Fargate que são responsáveis pelo processo de coleta dos dados na origem. Além desses, criamos security groups para Redshift e OpenMetadata.
 
 Para preencher as variáveis para o provisionamento do serviço realizamos a passagem de alguns campos, eles são preenchidos a partir de variáveis vinda do Parameters Store e ```variables.tf```.
 

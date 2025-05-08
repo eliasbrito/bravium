@@ -3,11 +3,6 @@
 ######################################################################################################################
 
 ############### ECR ###############
-#source_name = ambev
-#owner = web
-#context = db
-# ecr_db_extraction_repository_name =  ecs-extraction
-# ecs_cluster_name = ecs-extraction
 resource "aws_ecr_repository" "aws_ecr_db_extraction_repository" {
   name = "${module.workspace.organization}-${var.source_name}-${var.ecr_db_extraction_repository_name}-fargate-${module.workspace.environment}"
 

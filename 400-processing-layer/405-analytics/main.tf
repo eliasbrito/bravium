@@ -94,6 +94,7 @@ module "analytics_bravium_lambda_function" {
     SCHEMA_TARGET                      = "${var.redshift_schema}"
     GLUE_DATABASE                      = "${data.aws_ssm_parameter.aws_glue_catalog_database_bravium_curated.value}"
     IAM_ROLE                           = "${data.aws_ssm_parameter.redshift_role.value}"
+    DYNAMO_PK_VALUE                    = "${var.dynamodb_pk_value}"
   }
   create_role = false
 }
@@ -137,6 +138,7 @@ module "analytics_ambev_lambda_function" {
     GLUE_DATABASE                      = "${data.aws_ssm_parameter.aws_glue_catalog_database_ambev_curated.value}"
     IAM_ROLE                           = "${data.aws_ssm_parameter.redshift_role.value}"
     CURATED_BUCKET_NAME                = "${data.aws_ssm_parameter.ssm_param_curated_bucket_name.value}"
+    DYNAMO_PK_VALUE                    = "${var.dynamodb_pk_value}"
   }
   create_role = false
 }

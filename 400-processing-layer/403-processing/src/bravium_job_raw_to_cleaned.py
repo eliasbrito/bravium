@@ -1,10 +1,10 @@
 import sys
 from awsglue.utils import getResolvedOptions
 from awsglue.context import GlueContext
+from boto3.dynamodb.conditions import Key
 import boto3
 import json
 import re
-
 
 # Pyspark imports
 from pyspark.sql import SparkSession
@@ -15,7 +15,8 @@ args = getResolvedOptions(sys.argv, ['source_bucket_name',
                                      'destination_bucket_name',
                                      'region_name',
                                      'dynamo_table_name',
-                                     'cleaned_database'
+                                     'cleaned_database',
+                                     'dynamodb_pk_value'
                                      ])
 
 source_bucket_name = f"s3://{args['source_bucket_name']}"
@@ -23,6 +24,9 @@ destination_bucket_path = f"s3://{args['destination_bucket_name']}"
 region = args['region_name']
 dynamo_table_name = args['dynamo_table_name']
 cleaned_database = args['cleaned_database']
+dynamo_pk_value = args['dynamodb_pk_value']
+
+print(f"valor de dynamo_pk_value {dynamo_pk_value}")
 
 sc = SparkContext()
 glueContext = GlueContext(sc)
@@ -34,46 +38,24 @@ spark = SparkSession.builder \
     .config(f"spark.sql.catalog.glue_catalog.catalog-impl", "org.apache.iceberg.aws.glue.GlueCatalog") \
     .config(f"spark.sql.catalog.glue_catalog.io-impl", "org.apache.iceberg.aws.s3.S3FileIO") \
     .getOrCreate()
-    
 
-dynamodb = boto3.resource('dynamodb', region_name=region)
-tabela_dynamo = dynamodb.Table(dynamo_table_name)
+def read_dynamodb_data(dynamodb_table_name: str, dynamodb_pk_value: str, region: str = "us-east-1"):
+    dynamodb = boto3.resource('dynamodb', region_name=region)
+    tabela_dynamo = dynamodb.Table(dynamodb_table_name)
 
-# Função para varrer todos os itens da tabela (paginando se necessário)
-def ler_todos_os_itens(tabela_dynamo):
-    response = tabela_dynamo.scan()
-    dados = response['Items']
+    print(f"Consultando tabela {dynamodb_table_name} com pk = {dynamodb_pk_value} e sk começando com 'dbprw'")
 
-    while 'LastEvaluatedKey' in response:
-        response = tabela_dynamo.scan(ExclusiveStartKey=response['LastEvaluatedKey'])
-        dados.extend(response['Items'])
+    response = tabela_dynamo.query(
+        KeyConditionExpression=Key('pk').eq(dynamodb_pk_value) & Key('sk').begins_with('dbprw')
+    )
 
-    return dados
+    return response['Items']
 
 def get_schema_for_iceberg(df):
-    """Função dedicada a criar o esquema para tabela iceberg a partir do esquema do dataframe spark
-
-    Args:
-        df (pyspark.sql.dataframe.DataFrame): Dataframe do qual deve ser extraído o esquema
-
-    Returns:
-        string: string com o esquema do dataframe no formato necessário para tabela iceberg
-    """
     iceberg_schema = ", ".join([f"{field.name} {field.dataType.simpleString().upper()}" for field in df.schema])
-
     return iceberg_schema
 
 def create_iceberg_table_if_not_exists(database, table, iceberg_schema, destination_bucket_path, partition_columns=None):
-    """
-    Função para criar tabela Iceberg particionada por múltiplas colunas no Glue Data Catalog.
-
-    Args:
-        database (str): Nome do banco de dados no Glue.
-        table (str): Nome da tabela.
-        iceberg_schema (str): String com o esquema da tabela no formato exigido pelo Iceberg.
-        destination_bucket_path (str): Caminho de destino no bucket.
-        partition_columns (list[str], opcional): Lista com nomes das colunas para particionamento.
-    """
     print(f"Criando Tabela {table}")
 
     _partition_text = ""
@@ -90,10 +72,10 @@ def create_iceberg_table_if_not_exists(database, table, iceberg_schema, destinat
         {_partition_text}
         LOCATION '{destination_bucket_path}/{table}/'
     """)
-    
+
 def upsert_data(df, database, table, primary_keys):
     df.createOrReplaceTempView("s")
-    
+
     join_conditions = ", ".join([f"{key}" for key in primary_keys])
 
     spark.sql(f"""
@@ -102,7 +84,7 @@ def upsert_data(df, database, table, primary_keys):
             SELECT {join_conditions} FROM s
             )
     """)
-    
+
     spark.sql(f"""
         INSERT INTO glue_catalog.{database}.{table}
         SELECT *
@@ -110,20 +92,11 @@ def upsert_data(df, database, table, primary_keys):
     """)
 
 def camel_to_snake(name):
-    # Adiciona underscore antes de letras maiúsculas -> exceto no começo
     s1 = re.sub('(.)([A-Z][a-z]+)', r'\1_\2', name)
-    # Lida com casos como "PDVMes" -> "PDV_Mes"
     s2 = re.sub('([a-z0-9])([A-Z])', r'\1_\2', s1)
     return s2.lower()
 
 def column_evolution(spark, source_df, database, table):
-    """Função para verificar se existem novas colunas na tabela e adicionam à tabela do iceberg
-
-    Args:
-        source_df (pyspark.sql.dataframe.DataFrame): Dataframe que está chegando da origem
-        table (string): tabela que está sendo tratada
-    """
-
     dest_df = spark.sql(f"SELECT * FROM glue_catalog.{database}.{table} limit 1")
 
     source_schema = get_schema_for_iceberg(source_df)
@@ -145,24 +118,18 @@ def column_evolution(spark, source_df, database, table):
                 if column == item.split(" ")[0]:
                     new_columns.append(f"{column} {item.split(' ')[1]}")
 
-
         columns_add = ", ".join(new_columns)
-
         query = f'ALTER TABLE glue_catalog.{database}.{table} ADD COLUMNS ({columns_add})'
-
         spark.sql(query)
 
 def process_table(spark, table_name_on_catalog, source_file_path, destination_bucket_path, cleaned_database_name, date_colum_reference, extraction_type, primary_keys):
-    # Set overwrite mode based on extraction type
-
     print('Table name:', table_name_on_catalog)
     print('Extraction type:', extraction_type)
     print('Date column reference:', date_colum_reference)
 
     df = spark.read.parquet(source_file_path)
-
     spark.conf.set("spark.sql.sources.partitionOverwriteMode", "dynamic")
-        
+
     new_colun_year = f"{date_colum_reference}_year"
     new_colun_month = f"{date_colum_reference}_month"
     new_colun_day = f"{date_colum_reference}_day"
@@ -171,41 +138,41 @@ def process_table(spark, table_name_on_catalog, source_file_path, destination_bu
     df = df.withColumn(new_colun_year, date_format(col(date_colum_reference), "yyyy"))
     df = df.withColumn(new_colun_month, date_format(col(date_colum_reference), "yyyyMM"))
     df = df.withColumn(new_colun_day, date_format(col(date_colum_reference), "yyyyMMdd"))
-
     df = df.repartition(new_colun_year, new_colun_month, new_colun_day)
-       
+
     iceberg_schema = get_schema_for_iceberg(df)
     spark.sql(f"CREATE DATABASE IF NOT EXISTS glue_catalog.{cleaned_database}")
-        
-    create_iceberg_table_if_not_exists(cleaned_database_name, table_name_on_catalog, iceberg_schema, destination_bucket_path,partition_columns=partition_columns)
+
+    create_iceberg_table_if_not_exists(cleaned_database_name, table_name_on_catalog, iceberg_schema, destination_bucket_path, partition_columns=partition_columns)
     column_evolution(spark, df, cleaned_database_name, table_name_on_catalog)
     upsert_data(df, database=cleaned_database_name, table=table_name_on_catalog, primary_keys=primary_keys)
 
-
 # Lê os itens da tabela Dynamo
-itens_dynamo = ler_todos_os_itens(tabela_dynamo)
+itens_dynamo = read_dynamodb_data(dynamo_table_name, dynamo_pk_value, region)
 
 # Processa cada item
+total = len(itens_dynamo)
+print(f"Total de itens encontrados no Dynamo: {total}")
+
 for item in itens_dynamo:
-    caminho_s3 = item['file_path'] 
+    caminho_s3 = item['file_path']
     caminho_s3 = caminho_s3.replace('s3:', 's3a:')
-    primary_keys = item.get("pk", [])
+    primary_keys = item.get("pk_datasource", [])
 
     print(f"Primary keys para a tabela {item.get('table_name')}: {primary_keys}")
 
     database_check = item['database'].upper()
     table = camel_to_snake(item['table_name'])
     extraction_type = item['extraction_type']
-    date_colum_reference = item["column_updated"]
+    date_colum_reference = item.get("column_updated", [])
     if date_colum_reference:
         date_colum_reference = date_colum_reference[0]
     else:
         date_colum_reference = None
+
     print(f"Lendo arquivos do caminho: {caminho_s3}")
 
     try:
-        if database_check != "AMBEV":
-            process_table(spark, table, caminho_s3, destination_bucket_path, cleaned_database, date_colum_reference, extraction_type, primary_keys=primary_keys)
-
+        process_table(spark, table, caminho_s3, destination_bucket_path, cleaned_database, date_colum_reference, extraction_type, primary_keys=primary_keys)
     except Exception as e:
-        print(f"Erro : {e}")
+        print(f"Erro ao processar a tabela {table}: {e}")

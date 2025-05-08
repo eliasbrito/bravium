@@ -26,6 +26,7 @@ REGION_NAME = os.environ["REGION"]
 REDSHIFT_SECRET_ARN = os.environ["REDSHIFT_SECRET_ARN"]
 REDSHIFT_HOST = os.environ["REDSHIFT_HOST"]
 CURATED_BUCKET_NAME = os.environ["CURATED_BUCKET_NAME"]
+DYNAMO_PK_VALUE = os.environ["DYNAMO_PK_VALUE"]
 
 
 
@@ -74,8 +75,8 @@ def lambda_handler(event, context):
     dynamodb_client = boto3.client("dynamodb", region_name=REGION_NAME)
     
     # Scan all table
-    items = func.scan_dynamodb_table(
-        dynamodb_client, DYNAMO_TABLE_NAME_CONFIG_INGESTION
+    items = func.query_dynamodb_table(
+        dynamodb_client, DYNAMO_TABLE_NAME_CONFIG_INGESTION, DYNAMO_PK_VALUE, "ambev"
     )
 
     try:
@@ -111,9 +112,6 @@ def lambda_handler(event, context):
         dtini = item.get("date_start")
         dtfim = item.get("date_end")
         extraction_type = item.get("extraction_type").upper()
-
-        if db_name != "AMBEV":
-            continue
 
         external_table = f"{SCHEMA_EXTERNAL}.{table_name}"
         target_table = f"{SCHEMA_TARGET}.{table_name}"
@@ -208,23 +206,6 @@ def lambda_handler(event, context):
                             IAM_ROLE '{IAM_ROLE}'
                             FORMAT AS PARQUET;
                 """
-                # if column_update:
-                #     insert_query = f"""
-                #         INSERT INTO {target_table}
-                #         SELECT * FROM {external_table}
-                #         WHERE ({column_insert}::timestamp >= '{dtini}'
-                #         AND {column_insert}::timestamp <= '{dtfim}')
-                #         OR ({column_update}::timestamp >= '{dtini}'
-                #         AND {column_update}::timestamp <= '{dtfim}');
-                #     """
-                # else:
-                #     insert_query = f"""
-                #         INSERT INTO {target_table}
-                #         SELECT * FROM {external_table}
-                #         WHERE {column_insert}::timestamp >= '{dtini}'
-                #         AND {column_insert}::timestamp <= '{dtfim}';
-                #     """
-                # print(insert_query)
                 cursor.execute(insert_query)
                 conn.commit()
             except Exception as e:

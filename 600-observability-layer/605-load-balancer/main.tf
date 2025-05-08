@@ -7,9 +7,7 @@ data "aws_ssm_parameter" "public_subnet_0_id" {
 data "aws_ssm_parameter" "public_subnet_1_id" {
   name = "/${module.workspace.environment}/public-subnet-1/id"
 }
-# data "aws_ssm_parameter" "public_subnet_2_id" {
-#   name = "/${module.workspace.environment}/public-subnet-2/id"
-# }
+
 
 ######################################################################################################################
 # RESOURCE CONFIGURATION

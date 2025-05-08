@@ -30,6 +30,7 @@ resource "aws_glue_job" "bravium_glue_job_raw_to_cleaned" {
     "--dynamo_table_name"               = "${data.aws_ssm_parameter.ssm_dynamodb_config_table_name.value}",
     "--cleaned_database"                = "${aws_glue_catalog_database.bravium_cleaned_database.name}",
     "--datalake-formats"                = "iceberg", # <-- Necessário para rodar iceberg
+    "--dynamodb_pk_value"               = "${var.dynamodb_pk_value}"
     },
   )
   description             = "${var.description_raw_to_cleaned}"
@@ -69,6 +70,7 @@ resource "aws_glue_job" "bravium_glue_job_cleaned_to_curated" {
     "--cleaned_database"                = "${aws_glue_catalog_database.bravium_cleaned_database.name}",
     "--curated_database"                = "${aws_glue_catalog_database.bravium_curated_database.name}",
     "--datalake-formats"                = "iceberg", # <-- Necessário para rodar iceberg
+    "--dynamodb_pk_value"               = "${var.dynamodb_pk_value}"
     },
   )
   description             = "${var.description_cleaned_to_curated}"

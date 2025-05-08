@@ -71,3 +71,8 @@ variable "security_group_redshift_conn" {
   description = "ID do security group que possui as regras para conectar ao redshift da Bravium"
   type    = string
 }
+variable dynamodb_pk_value {
+  description = "PK value"
+  type        = string
+  default     = "parameters#dl"
+}

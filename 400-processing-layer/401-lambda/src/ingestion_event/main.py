@@ -31,7 +31,7 @@ def lambda_handler(event, context):
     lambda_items = []
 
     # Scan all table
-    items = func.scan_dynamodb_table(
+    items = func.query_dynamodb_table(
         dynamodb_client, DYNAMO_TABLE_NAME_CONFIG_INGESTION
     )
     

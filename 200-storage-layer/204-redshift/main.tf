@@ -56,13 +56,56 @@ resource "aws_secretsmanager_secret_version" "master_version" {
 ######################################################################################################################
 # REDSHIFT PARAMETER GROUPS FOR WLM
 ######################################################################################################################
-resource "aws_redshift_parameter_group" "auto_wlm_params" {
-  name   = "${module.workspace.organization}-redshift-auto-wlm-${module.workspace.environment}"
-  family = "redshift-1.0"
+# resource "aws_redshift_parameter_group" "auto_wlm_params" {
+#   name   = "${module.workspace.organization}-redshift-auto-wlm-${module.workspace.environment}"
+#   family = "redshift-1.0"
 
-  parameter {
-    name  = "wlm_json_configuration"
-    value = jsonencode([
+#   parameter {
+#     name  = "wlm_json_configuration"
+#     value = jsonencode([
+#       {
+#         user_group  = ["bi_group"],
+#         priority    = "highest",
+#         queue_type  = "auto",
+#         auto_wlm    = true
+#       },
+#       {
+#         user_group  = ["analytics_group"],
+#         priority    = "high",
+#         queue_type  = "auto",
+#         auto_wlm    = true
+#       },
+#       {
+#         user_group  = ["load_data_group"],
+#         priority    = "normal",
+#         queue_type  = "auto",
+#         auto_wlm    = true
+#       }
+#     ])
+#   }
+# }
+
+
+######################################################################################################################
+# RESOURCE CONFIGURATION
+######################################################################################################################
+module "redshift_cluster" {
+  depends_on = [ aws_secretsmanager_secret_version.master_version ]
+  source  = "terraform-aws-modules/redshift/aws"
+  version = "~> 5.0.0"
+
+  cluster_identifier                  = "${module.workspace.organization}-${var.redshift_cluster_identitfier}-cluster-${module.workspace.environment}"
+  node_type                           = var.redshift_cluster_node_type
+  number_of_nodes                     = var.redshift_cluster_number_of_nodes
+  snapshot_cluster_identifier         = "${module.workspace.organization}-${var.redshift_cluster_identitfier}-cluster-snapshot-${module.workspace.environment}"
+  automated_snapshot_retention_period = 7
+
+  parameter_group_name  = "${module.workspace.organization}-redshift-auto-wlm-${module.workspace.environment}"
+  parameter_group_family     = "redshift-1.0"
+  parameter_group_parameters = {
+    wlm_json_configuration = {
+      name  = "wlm_json_configuration"
+      value = jsonencode([
       {
         user_group  = ["bi_group"],
         priority    = "highest",
@@ -82,25 +125,8 @@ resource "aws_redshift_parameter_group" "auto_wlm_params" {
         auto_wlm    = true
       }
     ])
+    }
   }
-}
-
-
-######################################################################################################################
-# RESOURCE CONFIGURATION
-######################################################################################################################
-module "redshift_cluster" {
-  depends_on = [ aws_secretsmanager_secret_version.master_version ]
-  source  = "terraform-aws-modules/redshift/aws"
-  version = "~> 5.0.0"
-
-  cluster_identifier                  = "${module.workspace.organization}-${var.redshift_cluster_identitfier}-cluster-${module.workspace.environment}"
-  node_type                           = var.redshift_cluster_node_type
-  number_of_nodes                     = var.redshift_cluster_number_of_nodes
-  snapshot_cluster_identifier         = "${module.workspace.organization}-${var.redshift_cluster_identitfier}-cluster-snapshot-${module.workspace.environment}"
-  automated_snapshot_retention_period = 7
-
-  parameter_group_name  = aws_redshift_parameter_group.auto_wlm_params.name
 
   create_random_password = false
   database_name = "${replace(module.workspace.organization, "-", "_")}_${var.redshift_database_name}_${module.workspace.environment}" #alterado para caso exista traço no valor de organization seja substituído para underscore

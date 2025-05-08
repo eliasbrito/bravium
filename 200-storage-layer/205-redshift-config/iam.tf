@@ -1,7 +1,4 @@
-# Data source para acessar o parâmetro SSM
-# data "aws_ssm_parameter" "support_bucket_arn" {
-#   name = "/${module.workspace.environment}/support-bucket/arn"  # Nome do parâmetro no Parameter Store
-# }
+
 ######################################################################################################################
 # IAM CONFIGURATION
 ######################################################################################################################

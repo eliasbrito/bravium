@@ -25,6 +25,7 @@ IAM_ROLE = os.environ["IAM_ROLE"]
 REGION_NAME = os.environ['REGION']
 REDSHIFT_SECRET_ARN = os.environ['REDSHIFT_SECRET_ARN']
 REDSHIFT_HOST = os.environ['REDSHIFT_HOST']
+DYNAMO_PK_VALUE = os.environ["DYNAMO_PK_VALUE"]
 
 
 
@@ -60,8 +61,8 @@ def lambda_handler(event, context):
     dynamodb_client = boto3.client("dynamodb", region_name=REGION_NAME)
     
     # Scan all table
-    items = func.scan_dynamodb_table(
-        dynamodb_client, DYNAMO_TABLE_NAME_CONFIG_INGESTION
+    items = func.query_dynamodb_table(
+        dynamodb_client, DYNAMO_TABLE_NAME_CONFIG_INGESTION, DYNAMO_PK_VALUE, "dbprw"
     )
 
     try:
@@ -94,9 +95,6 @@ def lambda_handler(event, context):
         db_name = item.get("database", "").upper()
         dtini = item.get("date_start")
         dtfim = item.get("date_end")
-
-        if db_name == "AMBEV":
-            continue
 
         external_table = f"{SCHEMA_EXTERNAL}.{table_name}"
         target_table = f"{SCHEMA_TARGET}.{table_name}"

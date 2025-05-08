@@ -1,6 +1,8 @@
 ######################################################################################################################
 # DATA INPUT CONFIGURATION
 ######################################################################################################################
+data "aws_caller_identity" "current" {}
+
 data "aws_ssm_parameter" "support_bucket_arn"{
   name = "/${module.workspace.environment}/support-bucket/arn"
   with_decryption = true

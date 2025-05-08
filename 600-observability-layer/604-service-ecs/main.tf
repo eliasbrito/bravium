@@ -14,14 +14,12 @@ data "aws_ssm_parameter" "private_subnet_0_id" {
 data "aws_ssm_parameter" "private_subnet_1_id" {
   name = "/${module.workspace.environment}/private-subnet-1/id"
 }
-# data "aws_ssm_parameter" "private_subnet_2_id" {
-#   name = "/${module.workspace.environment}/private-subnet-2/id"
-# }
+
 data "aws_ssm_parameter" "ssm_param_elastic_file_system" {
   name = "/${module.workspace.environment}/openmetadata-efs/id"
 }
 data "aws_ssm_parameter" "private_route_table" {
-  name = "/${module.workspace.environment}/route-table-private/id" # criar este parametro na camada de vpc
+  name = "/${module.workspace.environment}/route-table-private/id" 
 }
 data "aws_ssm_parameter" "rds_postgres_db_name" {
   name = "/${module.workspace.environment}/rds_postgres/db_name"
@@ -59,11 +57,3 @@ resource "aws_ssm_parameter" "auto_scalling_group_id" {
   type  = "String"
 }
 
-# resource "aws_security_group_rule" "ingress_openmetadata_bastion_sg" {
-#   type    = "ingress"
-#   from_port = 5439
-#   to_port = 5439  
-#   protocol = "tcp"
-#   source_security_group_id = data.aws_ssm_parameter.security_group_id.value
-#   security_group_id = data.bastion_redshift_sg.id
-# }

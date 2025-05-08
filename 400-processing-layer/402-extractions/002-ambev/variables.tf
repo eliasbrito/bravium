@@ -17,23 +17,6 @@ variable "security_group_sql_conn" {
   type    = string
 }
 
-
-
-# variable "owner_name" {
-#   type    = string
-#   default = "web"
-# }
-
-# variable "context_name" {
-#   type    = string
-#   default = "db"
-# }
-
-variable "chunk_size" {
-  type    = string
-  default = "60000" #testar em meio milhão
-}
-
 # DB EXTRACTION REPOSITORY
 variable "ecr_db_extraction_repository_name" {
   type    = string
