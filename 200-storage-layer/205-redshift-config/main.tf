@@ -35,51 +35,53 @@ resource "time_sleep" "wait_for_policy_role_attachment" {
 
 #######################################################################################################################
 # REDSHIFT SCHEDULE
+# DESCOMENTE TODO O TRECHO ABAIXO PARA CRIAR SCHEDULES DE PAUSE E RESUME DO REDSHIFT
 #######################################################################################################################
-resource "aws_redshift_scheduled_action" "resume_day" {
-  name     = "${module.workspace.organization}-redshift-cluster-schedule-resume-day-${module.workspace.environment}"
-  schedule = "cron(30 11 ? * 1-5 *)"
-  iam_role = aws_iam_role.schedule_redshift.arn
 
-  target_action {
-    resume_cluster {
-      cluster_identifier = data.aws_ssm_parameter.redshift_cluster_identifier.value
-    }
-  }
-}
+# resource "aws_redshift_scheduled_action" "resume_day" {
+#   name     = "${module.workspace.organization}-redshift-cluster-schedule-resume-day-${module.workspace.environment}"
+#   schedule = "cron(30 11 ? * 1-5 *)"
+#   iam_role = aws_iam_role.schedule_redshift.arn
 
-resource "aws_redshift_scheduled_action" "pause_day" {
-  name     = "${module.workspace.organization}-redshift-cluster-schedule-pause-day-${module.workspace.environment}"
-  schedule = "cron(30 21 ? * 1-5 *)"
-  iam_role = aws_iam_role.schedule_redshift.arn
+#   target_action {
+#     resume_cluster {
+#       cluster_identifier = data.aws_ssm_parameter.redshift_cluster_identifier.value
+#     }
+#   }
+# }
 
-  target_action {
-    pause_cluster {
-      cluster_identifier = data.aws_ssm_parameter.redshift_cluster_identifier.value
-    }
-  }
-}
+# resource "aws_redshift_scheduled_action" "pause_day" {
+#   name     = "${module.workspace.organization}-redshift-cluster-schedule-pause-day-${module.workspace.environment}"
+#   schedule = "cron(30 21 ? * 1-5 *)"
+#   iam_role = aws_iam_role.schedule_redshift.arn
 
-resource "aws_redshift_scheduled_action" "resume_night" {
-  name     = "${module.workspace.organization}-redshift-cluster-schedule-resume-night-${module.workspace.environment}"
-  schedule = "cron(30 5 * * ? *)"
-  iam_role = aws_iam_role.schedule_redshift.arn
+#   target_action {
+#     pause_cluster {
+#       cluster_identifier = data.aws_ssm_parameter.redshift_cluster_identifier.value
+#     }
+#   }
+# }
 
-  target_action {
-    resume_cluster {
-      cluster_identifier = data.aws_ssm_parameter.redshift_cluster_identifier.value
-    }
-  }
-}
+# resource "aws_redshift_scheduled_action" "resume_night" {
+#   name     = "${module.workspace.organization}-redshift-cluster-schedule-resume-night-${module.workspace.environment}"
+#   schedule = "cron(30 5 * * ? *)"
+#   iam_role = aws_iam_role.schedule_redshift.arn
 
-resource "aws_redshift_scheduled_action" "pause_night" {
-  name     = "${module.workspace.organization}-redshift-cluster-schedule-pause-night-${module.workspace.environment}"
-  schedule = "cron(0 8 * * ? *)"
-  iam_role = aws_iam_role.schedule_redshift.arn
+#   target_action {
+#     resume_cluster {
+#       cluster_identifier = data.aws_ssm_parameter.redshift_cluster_identifier.value
+#     }
+#   }
+# }
 
-  target_action {
-    pause_cluster {
-      cluster_identifier = data.aws_ssm_parameter.redshift_cluster_identifier.value
-    }
-  }
-}
+# resource "aws_redshift_scheduled_action" "pause_night" {
+#   name     = "${module.workspace.organization}-redshift-cluster-schedule-pause-night-${module.workspace.environment}"
+#   schedule = "cron(0 8 * * ? *)"
+#   iam_role = aws_iam_role.schedule_redshift.arn
+
+#   target_action {
+#     pause_cluster {
+#       cluster_identifier = data.aws_ssm_parameter.redshift_cluster_identifier.value
+#     }
+#   }
+# }
