@@ -136,7 +136,7 @@ itens_dynamo = read_dynamodb_data(dynamo_table_name, dynamo_pk_value)
 # Processa cada item
 for item in itens_dynamo:
     try:
-        primary_keys = item.get("pk", [])
+        primary_keys = item.get("pk_datasource", [])
         print(f"Primary keys para a tabela {item.get('table_name')}: {primary_keys}")
 
         table = camel_to_snake(item['table_name'])
