@@ -183,12 +183,12 @@ def create_dtype_from_mssql(connection_parameters, table_name):
     schema, table = table_name.split('.')
 
     query_schema = f"""
-        SELECT COLUMN_NAME, DATA_TYPE
+        SELECT COLUMN_NAME, DATA_TYPE, NUMERIC_PRECISION, NUMERIC_SCALE
         FROM INFORMATION_SCHEMA.COLUMNS
         WHERE TABLE_NAME = '{table}'
         AND TABLE_SCHEMA = '{schema}'
         UNION
-        SELECT 'reference_date' AS COLUMN_NAME, 'datetime' as DATA_TYPE;
+        SELECT 'reference_date', 'datetime', NULL, NULL;
     """
 
     mssql_to_athena_dtype = {
@@ -198,8 +198,8 @@ def create_dtype_from_mssql(connection_parameters, table_name):
         'bigint': 'bigint',
         'real': 'float',
         'double precision': 'float',
-        'numeric': 'float',
-        'decimal': 'float',
+        'numeric': 'float',  # default, pode ser sobrescrito
+        'decimal': 'float',  # default, pode ser sobrescrito
         'array': 'array',
         'character varying': 'string',
         'varchar': 'string',
@@ -232,7 +232,21 @@ def create_dtype_from_mssql(connection_parameters, table_name):
     df_schema = wr.sqlserver.read_sql_query(query_schema, con=con)
     con.close()
 
-    tipos_mssql = dict(zip(df_schema['COLUMN_NAME'], df_schema['DATA_TYPE']))
+    tipos_mssql = {}
+
+    for _, row in df_schema.iterrows():
+        col = row['COLUMN_NAME']
+        dtype = row['DATA_TYPE']
+        precision = row['NUMERIC_PRECISION']
+        scale = row['NUMERIC_SCALE']
+
+        # Tratamento específico para decimal(32,0)
+        if dtype == 'decimal' and precision == 32 and scale == 0:
+            tipos_mssql[col] = 'string'
+            print(f"tabela = {table} coluna = {col} é do tipo decimal(32,0)")        
+        else:
+            tipos_mssql[col] = mssql_to_athena_dtype.get(dtype, 'string')  # fallback = string
+
     return tipos_mssql, mssql_to_athena_dtype
 
 
