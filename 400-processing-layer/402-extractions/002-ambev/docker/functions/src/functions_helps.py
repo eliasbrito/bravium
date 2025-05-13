@@ -146,9 +146,6 @@ def get_secret(region_name, secret_name):
 # --------------------------------------------
 # 1. Função que mapeia tipos e corrige binários
 # --------------------------------------------
-
-        
-
 def prepare_for_athena_parquet(df: pd.DataFrame, col_types_mssql: dict, mssql_to_athena_dtype: dict):
     """
     Corrige colunas binárias (varbinary), aplica os mapeamentos de tipos MSSQL → Athena
@@ -198,8 +195,8 @@ def create_dtype_from_mssql(connection_parameters, table_name):
         'bigint': 'bigint',
         'real': 'float',
         'double precision': 'float',
-        'numeric': 'float',  # default, pode ser sobrescrito
-        'decimal': 'float',  # default, pode ser sobrescrito
+        'numeric': 'float',
+        'decimal': 'float',
         'array': 'array',
         'character varying': 'string',
         'varchar': 'string',
@@ -233,21 +230,26 @@ def create_dtype_from_mssql(connection_parameters, table_name):
     con.close()
 
     tipos_mssql = {}
+    tipos_athena = {}
 
     for _, row in df_schema.iterrows():
         col = row['COLUMN_NAME']
-        dtype = row['DATA_TYPE']
-        precision = row['NUMERIC_PRECISION']
-        scale = row['NUMERIC_SCALE']
+        dtype = row['DATA_TYPE'].lower()
+        precision = row.get('NUMERIC_PRECISION')
+        scale = row.get('NUMERIC_SCALE')
 
-        # Tratamento específico para decimal(32,0)
+        # Exceção para decimal(32,0)
         if dtype == 'decimal' and precision == 32 and scale == 0:
-            tipos_mssql[col] = 'string'
-            print(f"tabela = {table} coluna = {col} é do tipo decimal(32,0)")        
+            tipos_mssql[col] = 'decimal(32,0)'
+            tipos_athena[col] = 'string'  # Converte decimal(32,0) para string em Athena
+            print(f"Coluna {col} é decimal(32,0). Convertida para string.")
         else:
-            tipos_mssql[col] = mssql_to_athena_dtype.get(dtype, 'string')  # fallback = string
+            tipos_mssql[col] = dtype
+            tipos_athena[col] = mssql_to_athena_dtype.get(dtype, 'string')
 
-    return tipos_mssql, mssql_to_athena_dtype
+    return tipos_mssql, tipos_athena
+
+
 
 
 # --------------------------------------------

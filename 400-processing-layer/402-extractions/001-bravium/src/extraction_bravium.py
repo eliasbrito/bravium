@@ -58,31 +58,62 @@ def incremental_extraction(execution_date, last_date_time, connection_parameters
         dtini, dtfim = func_help.calculate_load_period(dtini, dtfim, last_date_time, source_name)
         
         # Verificar se column_update existe e montar a query dinamicamente
-        if column_update:  # Se column_update tem valor, então pode ser usada na WHERE e ORDER BY
-            query = f"""
-                    SELECT *,
-                           COALESCE(CONVERT(DATETIME, {column_update}), CONVERT(DATETIME, {column_insert})) AS reference_date
-                    FROM {table_name}
-                    WHERE 
-                        (CONVERT(DATETIME, {column_insert}) > CONVERT(DATETIME,'{dtini}.000', 120)
-                        AND CONVERT(DATETIME, {column_insert}) <= CONVERT(DATETIME, '{dtfim}.000', 120))
-                    OR 
-                        (CONVERT(DATETIME, {column_update}) > CONVERT(DATETIME,'{dtini}.000', 120)
-                        AND CONVERT(DATETIME, {column_update}) <= CONVERT(DATETIME, '{dtfim}.000', 120))
-                    ORDER BY 
-                        reference_date DESC;
-                """
+        if "tbParticipant" in table_name:
+            if column_update:  # Se column_update tem valor, então pode ser usada na WHERE e ORDER BY
+                    query = f"""
+                        SELECT *,
+                            COALESCE(CONVERT(DATETIME, {column_update}), CONVERT(DATETIME, {column_insert})) AS reference_date
+                        FROM {table_name}
+                        WHERE 
+                        CONVERT(DATETIME, parBirthDate) < CONVERT(DATETIME, '{dtfim}.000', 120) and 
+                        (
+                            (CONVERT(DATETIME, {column_insert}) > CONVERT(DATETIME,'{dtini}.000', 120)
+                            AND CONVERT(DATETIME, {column_insert}) <= CONVERT(DATETIME, '{dtfim}.000', 120))
+                        OR 
+                            (CONVERT(DATETIME, {column_update}) > CONVERT(DATETIME,'{dtini}.000', 120)
+                            AND CONVERT(DATETIME, {column_update}) <= CONVERT(DATETIME, '{dtfim}.000', 120))
+                        )
+                        ORDER BY 
+                            reference_date DESC;
+                    """
+            else:
+                # Montando a query apenas com a coluna de inserção, caso column_update seja vazio ou None
+                query = f"""
+                        SELECT *,
+                            CONVERT(DATETIME, {column_insert}) AS reference_date
+                        FROM {table_name}
+                        WHERE 
+                        CONVERT(DATETIME, parBirthDate) < CONVERT(DATETIME, '{dtfim}.000', 120) and 
+                            CONVERT(DATETIME, {column_insert}) > CONVERT(DATETIME,'{dtini}.000', 120)
+                            AND CONVERT(DATETIME, {column_insert}) <= CONVERT(DATETIME, '{dtfim}.000', 120)
+                        ORDER BY reference_date DESC;
+                    """
         else:
-            # Montando a query apenas com a coluna de inserção, caso column_update seja vazio ou None
-            query = f"""
-                    SELECT *,
-                           CONVERT(DATETIME, {column_insert}) AS reference_date
-                    FROM {table_name}
-                    WHERE 
-                        CONVERT(DATETIME, {column_insert}) > CONVERT(DATETIME,'{dtini}.000', 120)
-                        AND CONVERT(DATETIME, {column_insert}) <= CONVERT(DATETIME, '{dtfim}.000', 120)
-                    ORDER BY reference_date DESC;
-                """
+            if column_update:
+                query = f"""
+                        SELECT *,
+                            COALESCE(CONVERT(DATETIME, {column_update}), CONVERT(DATETIME, {column_insert})) AS reference_date
+                        FROM {table_name}
+                        WHERE 
+                            (CONVERT(DATETIME, {column_insert}) > CONVERT(DATETIME,'{dtini}.000', 120)
+                            AND CONVERT(DATETIME, {column_insert}) <= CONVERT(DATETIME, '{dtfim}.000', 120))
+                        OR 
+                            (CONVERT(DATETIME, {column_update}) > CONVERT(DATETIME,'{dtini}.000', 120)
+                            AND CONVERT(DATETIME, {column_update}) <= CONVERT(DATETIME, '{dtfim}.000', 120))
+                        ORDER BY 
+                            reference_date DESC;
+                    """
+            else:
+                # Montando a query apenas com a coluna de inserção, caso column_update seja vazio ou None
+                query = f"""
+                        SELECT *,
+                            CONVERT(DATETIME, {column_insert}) AS reference_date
+                        FROM {table_name}
+                        WHERE 
+                            CONVERT(DATETIME, {column_insert}) > CONVERT(DATETIME,'{dtini}.000', 120)
+                            AND CONVERT(DATETIME, {column_insert}) <= CONVERT(DATETIME, '{dtfim}.000', 120)
+                        ORDER BY reference_date DESC;
+                    """
         
         con = pyodbc.connect(**connection_parameters)
 
