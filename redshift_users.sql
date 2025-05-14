@@ -1,9 +1,9 @@
 -- ==========================
 -- CRIAÇÃO DOS USUÁRIOS
 -- ==========================
-CREATE USER dashboard_user PASSWORD 'x7W9pLf2QrKj0abM';
-CREATE USER analytics_user PASSWORD 'f3Nvm28qR7TzLxgB';
-CREATE USER load_data_user PASSWORD 't5GbRq02KcnL89uW';
+CREATE USER dashboard_user PASSWORD 'PASSWORD';
+CREATE USER analytics_user PASSWORD 'PASSWORD';
+CREATE USER load_data_user PASSWORD 'PASSWORD';
 
 -- ==========================
 -- CRIAÇÃO DOS GRUPOS
