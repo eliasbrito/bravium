@@ -156,13 +156,14 @@ def prepare_for_athena_parquet(df: pd.DataFrame, col_types_mssql: dict, mssql_to
 
     for col in df_corrigido.columns:
         mssql_type = col_types_mssql.get(col, 'varchar').lower()  # fallback em 'varchar'
-        athena_type = mssql_to_athena_dtype.get(mssql_type, 'string')  # fallback em 'string'
+        athena_type = mssql_to_athena_dtype.get(col, 'string')  # fallback em 'string'
 
         # Corrige colunas binárias
         if mssql_type == 'varbinary':
             df_corrigido[col] = df_corrigido[col].apply(
                 lambda x: base64.b64encode(x).decode('utf-8') if isinstance(x, (bytes, bytearray)) else x
             )
+            athena_type = 'string'
 
         dtype_dict[col] = athena_type
 
