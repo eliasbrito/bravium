@@ -104,6 +104,37 @@ resource "aws_security_group_rule" "ingress_redshift_sg" {
   protocol = "tcp"
   source_security_group_id = aws_security_group.bastion_redshift_sg.id
   security_group_id = data.aws_ssm_parameter.redshift_sg_id.value
+  description = "Allow access from Bastion to Redshift"
+}
+
+resource "aws_security_group_rule" "ingress_qlik_sg_1" {
+  type              = "ingress"
+  from_port         = 5439
+  to_port           = 5439
+  protocol          = "tcp"
+  cidr_blocks       = ["34.237.68.254/32"]
+  security_group_id = aws_security_group.bastion_redshift_sg.id
+  description = "Allow access from Qlik Sense"
+}
+
+resource "aws_security_group_rule" "ingress_qlik_sg_2" {
+  type              = "ingress"
+  from_port         = 5439
+  to_port           = 5439
+  protocol          = "tcp"
+  cidr_blocks       = ["18.232.32.199/32"]
+  security_group_id = aws_security_group.bastion_redshift_sg.id
+  description = "Allow access from Qlik Sense"
+}
+
+resource "aws_security_group_rule" "ingress_qlik_sg_3" {
+  type              = "ingress"
+  from_port         = 5439
+  to_port           = 5439
+  protocol          = "tcp"
+  cidr_blocks       = ["18.205.71.36/32"]
+  security_group_id = aws_security_group.bastion_redshift_sg.id
+  description = "Allow access from Qlik Sense"
 }
 
 ########################################################
