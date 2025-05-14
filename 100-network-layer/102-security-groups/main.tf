@@ -96,16 +96,6 @@ resource "aws_security_group_rule" "ingress_openmetadata_sg" {
   security_group_id        = aws_security_group.openmetadata_sg.id
 }
 
-#forma original
-# resource "aws_security_group_rule" "ingress_openmetadata_sg" {
-#   type                     = "ingress"
-#   from_port                = 0
-#   to_port                  = 65535
-#   protocol                 = "-1"
-#   source_security_group_id = aws_security_group.openmetadata_sg.id
-#   security_group_id        = aws_security_group.openmetadata_sg.id
-# }
-
 resource "aws_security_group_rule" "egress_openmetadata_sg" {
   type              = "egress"
   from_port         = 0
@@ -129,15 +119,6 @@ resource "aws_security_group" "redshift_sg" {
   }
 }
 
-# resource "aws_security_group_rule" "egress_lambda_ingestion_sg" {
-#   type    = "egress"
-#   from_port = -1
-#   to_port = -1
-#   protocol = "-1"
-#   cidr_blocks = ["0.0.0.0/0"]
-#   security_group_id = aws_security_group.lambda_ingestion_sg.id
-# }
-
 resource "aws_security_group_rule" "ingress_redshift_sg" {
   type    = "ingress"
   from_port = 0
@@ -147,6 +128,25 @@ resource "aws_security_group_rule" "ingress_redshift_sg" {
   security_group_id = aws_security_group.redshift_sg.id
 }
 
+resource "aws_security_group_rule" "ingress_openmetadata_redshift_sg" {
+  type    = "ingress"
+  from_port = 0
+  to_port = 65535
+  protocol = "-1"
+  source_security_group_id = aws_security_group.openmetadata_sg.id
+  security_group_id = aws_security_group.redshift_sg.id
+}
+
+
+
+resource "aws_security_group_rule" "ingress_allow_redshift_self_sg" {
+  type    = "ingress"
+  from_port = 0
+  to_port = 5439
+  protocol = "tcp"
+  source_security_group_id = aws_security_group.redshift_sg.id
+  security_group_id = aws_security_group.redshift_sg.id
+}
 
 
 ######################################################################################################################

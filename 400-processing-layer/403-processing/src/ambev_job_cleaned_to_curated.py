@@ -1,6 +1,7 @@
 # Python imports
 import re
 import sys
+from boto3.dynamodb.conditions import Key
 import boto3
 
 # Pyspark imports
@@ -17,7 +18,8 @@ args = getResolvedOptions(sys.argv, ['source_bucket_name',
                                      'destination_bucket_name',
                                      'ambev_cleaned_database_name',
                                      'ambev_curated_database_name',
-                                     'dynamodb_table_name'
+                                     'dynamodb_table_name',
+                                     'dynamodb_pk_value'
                                      ])
 
 source_bucket_path = f"s3://{args['source_bucket_name']}"
@@ -25,6 +27,7 @@ destination_bucket_path = f"s3://{args['destination_bucket_name']}"
 cleaned_database_name = args['ambev_cleaned_database_name']
 curated_database_name = args['ambev_curated_database_name']
 dynamodb_table_name = args['dynamodb_table_name']
+dynamodb_pk_value = args['dynamodb_pk_value']
 
 
 def camel_to_snake(name):
@@ -34,22 +37,21 @@ def camel_to_snake(name):
     s2 = re.sub('([a-z0-9])([A-Z])', r'\1_\2', s1)
     return s2.lower()
 
-def read_dynamodb_data(cleaned_database_name, dynamodb_table_name):
-
+def read_dynamodb_data(cleaned_database_name, dynamodb_table_name, dynamodb_pk_value):
     database = cleaned_database_name.split("_")[0]
-
+    
     dynamodb = boto3.resource('dynamodb', region_name='us-east-1')
     tabela_dynamo = dynamodb.Table(dynamodb_table_name)
 
     response = tabela_dynamo.query(
-        KeyConditionExpression=boto3.dynamodb.conditions.Key('database').eq(database)
+        KeyConditionExpression=Key('pk').eq(dynamodb_pk_value) & Key('sk').begins_with(database)
     )
     dados = response['Items']
 
     # Handle pagination if there are more results
     while 'LastEvaluatedKey' in response:
         response = tabela_dynamo.query(
-            KeyConditionExpression=boto3.dynamodb.conditions.Key('database').eq(database),
+            KeyConditionExpression=Key('pk').eq(dynamodb_pk_value) & Key('sk').begins_with(database),
             ExclusiveStartKey=response['LastEvaluatedKey']
         )
         dados.extend(response['Items'])
@@ -111,7 +113,7 @@ spark = glueContext.spark_session
 spark = SparkSession.builder \
     .getOrCreate()
 
-itens_dynamo = read_dynamodb_data(cleaned_database_name, dynamodb_table_name)
+itens_dynamo = read_dynamodb_data(cleaned_database_name, dynamodb_table_name, dynamodb_pk_value)
 
 for tables_data in itens_dynamo:
 

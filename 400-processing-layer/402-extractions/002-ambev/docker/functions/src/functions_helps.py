@@ -41,26 +41,6 @@ def calculate_load_period(dtini, dtfim, last_extracion_date, database):
         brt = pytz.timezone('America/Sao_Paulo')
         exec_date_time = datetime.now(brt)
 
-# esta parte está comentada por que era para levar em consideração a data de início e fim do dynamo como parâmetro, mas por hora mudamos de ideia e será apenas uma referência
-        # if (dtini is None or not dtini) and  (dtfim is None or not dtfim):
-        #     if database == "AMBEV":
-        #         # Convert to datetime
-        #         dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
-        #         dtini = dtini - pd.DateOffset(months=2)
-        #     else:
-        #         dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
-
-        #     dtfim = exec_date_time
-        # elif (dtini is not None and dtini != "") and  (dtfim is None or not dtfim):
-        #     dtfim = exec_date_time
-        # elif (dtini is None or not dtini) and  (dtfim is not None and dtfim != ""):
-        #     if database == "AMBEV":
-        #         # Convert to datetime
-        #         dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
-        #         dtini = dtini - pd.DateOffset(months=2)
-        #     else:
-        #         dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
-            
         if database == "AMBEV":
            # Convert to datetime
            dtini = datetime.strptime(last_extracion_date, "%Y-%m-%d %H:%M:%S")
@@ -79,6 +59,8 @@ def calculate_load_period(dtini, dtfim, last_extracion_date, database):
 def update_item_dynamodb_processed(
     dynamo_table_name: str,
     dynamodb_client: boto3.client,
+    pk: str,
+    sk: str,
     table_name: str,
     database: str,
     execution_date: str,
@@ -113,10 +95,10 @@ def update_item_dynamodb_processed(
         dynamodb_client.update_item(
             TableName=dynamo_table_name,
              Key={
-            'database': {'S': database},  # Partition key
-            'table_name': {'S': table_name}  # Sort key
+            'pk': {'S': pk},  # Partition key
+            'sk': {'S': sk}  # Sort key
             },
-            UpdateExpression= update_expression, # 'SET last_execution_date = :last_execution_date, last_extraction_date = :last_extraction_date',
+            UpdateExpression= update_expression,
             ExpressionAttributeValues = expression_attribute_values,
         )
         print(
@@ -164,9 +146,6 @@ def get_secret(region_name, secret_name):
 # --------------------------------------------
 # 1. Função que mapeia tipos e corrige binários
 # --------------------------------------------
-
-        
-
 def prepare_for_athena_parquet(df: pd.DataFrame, col_types_mssql: dict, mssql_to_athena_dtype: dict):
     """
     Corrige colunas binárias (varbinary), aplica os mapeamentos de tipos MSSQL → Athena
@@ -201,12 +180,12 @@ def create_dtype_from_mssql(connection_parameters, table_name):
     schema, table = table_name.split('.')
 
     query_schema = f"""
-        SELECT COLUMN_NAME, DATA_TYPE
+        SELECT COLUMN_NAME, DATA_TYPE, NUMERIC_PRECISION, NUMERIC_SCALE
         FROM INFORMATION_SCHEMA.COLUMNS
         WHERE TABLE_NAME = '{table}'
         AND TABLE_SCHEMA = '{schema}'
         UNION
-        SELECT 'reference_date' AS COLUMN_NAME, 'datetime' as DATA_TYPE;
+        SELECT 'reference_date', 'datetime', NULL, NULL;
     """
 
     mssql_to_athena_dtype = {
@@ -250,8 +229,27 @@ def create_dtype_from_mssql(connection_parameters, table_name):
     df_schema = wr.sqlserver.read_sql_query(query_schema, con=con)
     con.close()
 
-    tipos_mssql = dict(zip(df_schema['COLUMN_NAME'], df_schema['DATA_TYPE']))
-    return tipos_mssql, mssql_to_athena_dtype
+    tipos_mssql = {}
+    tipos_athena = {}
+
+    for _, row in df_schema.iterrows():
+        col = row['COLUMN_NAME']
+        dtype = row['DATA_TYPE'].lower()
+        precision = row.get('NUMERIC_PRECISION')
+        scale = row.get('NUMERIC_SCALE')
+
+        # Exceção para decimal(32,0)
+        if dtype == 'decimal' and precision == 32 and scale == 0:
+            tipos_mssql[col] = 'decimal(32,0)'
+            tipos_athena[col] = 'string'  # Converte decimal(32,0) para string em Athena
+            print(f"Coluna {col} é decimal(32,0). Convertida para string.")
+        else:
+            tipos_mssql[col] = dtype
+            tipos_athena[col] = mssql_to_athena_dtype.get(dtype, 'string')
+
+    return tipos_mssql, tipos_athena
+
+
 
 
 # --------------------------------------------

@@ -31,7 +31,9 @@ resource "aws_iam_policy" "iam_policy_for_step_function" {
         ],
         "Resource" : [
           "${data.aws_ssm_parameter.ingestion_event_lambda_function.value}:$LATEST",
-          "${data.aws_ssm_parameter.extraction_bravium_lambda_function.value}:$LATEST"
+          "${data.aws_ssm_parameter.extraction_bravium_lambda_function.value}:$LATEST",
+          "${data.aws_ssm_parameter.analytics_ambev_lambda_function_parameter_arn.value}:$LATEST",
+           "${data.aws_ssm_parameter.analytics_bravium_lambda_function_parameter_arn.value}:$LATEST"
         ]
       },
       {
@@ -73,13 +75,17 @@ resource "aws_iam_policy" "iam_policy_for_step_function" {
             "glue:StartJobRun",
             "glue:GetJobRun",
             "glue:GetJobRuns",
-            "glue:BatchStopJobRun"
+            "glue:BatchStopJobRun",
+            "glue:StartCrawler",
+            "glue:GetCrawler"
         ],
         "Resource": [
           "${data.aws_ssm_parameter.bravium_raw_to_cleaned_job_arn.value}",
           "${data.aws_ssm_parameter.bravium_cleaned_to_curated_job_arn.value}",
           "${data.aws_ssm_parameter.ambev_raw_to_cleaned_job_arn.value}",
-          "${data.aws_ssm_parameter.ambev_cleaned_to_curated_job_arn.value}"
+          "${data.aws_ssm_parameter.ambev_cleaned_to_curated_job_arn.value}",
+          "${data.aws_ssm_parameter.ambev_cleaned_crawler_arn.value}",
+          "${data.aws_ssm_parameter.ambev_curated_crawler_arn.value}"
         ]
       }
     ]

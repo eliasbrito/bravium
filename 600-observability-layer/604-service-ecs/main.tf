@@ -14,14 +14,12 @@ data "aws_ssm_parameter" "private_subnet_0_id" {
 data "aws_ssm_parameter" "private_subnet_1_id" {
   name = "/${module.workspace.environment}/private-subnet-1/id"
 }
-# data "aws_ssm_parameter" "private_subnet_2_id" {
-#   name = "/${module.workspace.environment}/private-subnet-2/id"
-# }
+
 data "aws_ssm_parameter" "ssm_param_elastic_file_system" {
   name = "/${module.workspace.environment}/openmetadata-efs/id"
 }
 data "aws_ssm_parameter" "private_route_table" {
-  name = "/${module.workspace.environment}/route-table-private/id" # criar este parametro na camada de vpc
+  name = "/${module.workspace.environment}/route-table-private/id" 
 }
 data "aws_ssm_parameter" "rds_postgres_db_name" {
   name = "/${module.workspace.environment}/rds_postgres/db_name"
@@ -38,6 +36,9 @@ data "aws_secretsmanager_secret_version" "rds_secrets" {
 data "aws_ssm_parameter" "security_group_id" {
   name = "/${module.workspace.environment}/openmetadata-sg/id"
 }
+data "aws_security_group" "bastion_redshift_sg" {
+  name   = "${module.workspace.organization}-bastion-redshift-sg-${module.workspace.environment}"
+ }
 data "aws_caller_identity" "current" {}
 
 locals {
@@ -55,3 +56,4 @@ resource "aws_ssm_parameter" "auto_scalling_group_id" {
   value = aws_autoscaling_group.auto_scalling_group.name
   type  = "String"
 }
+

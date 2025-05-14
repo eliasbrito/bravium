@@ -33,7 +33,7 @@ data "aws_ssm_parameter" "ambev_curated_database_name"{
 resource "aws_glue_crawler" "cleaned_crawler" {
   database_name = "${data.aws_ssm_parameter.ambev_cleaned_database_name.value}"
   name          = "ambev_cleaned_${module.workspace.environment}"
-  role          = "${aws_iam_role.ambev_cleaned_crawler_role.name}"
+  role          = "${aws_iam_role.ambev_cleaned_crawler_role.arn}"
 
   dynamic "s3_target" {
      for_each = "${var.cleaned_crawler_targets}"
@@ -46,7 +46,7 @@ resource "aws_glue_crawler" "cleaned_crawler" {
 resource "aws_glue_crawler" "curated_crawler" {
   database_name = "${data.aws_ssm_parameter.ambev_curated_database_name.value}"
   name          = "ambev_curated_${module.workspace.environment}"
-  role          = "${aws_iam_role.ambev_curated_crawler_role.name}"
+  role          = "${aws_iam_role.ambev_curated_crawler_role.arn}"
 
   dynamic "s3_target" {
      for_each = "${var.curated_crawler_targets}"

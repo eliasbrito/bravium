@@ -96,7 +96,8 @@ resource "aws_iam_policy" "openmetadata_policy" {
           "s3:ListBucket",
           "s3:GetObject",
           "s3:GetBucketLocation",
-          "s3:PutObject"
+          "s3:PutObject",
+          "s3:ListAllMyBuckets"
         ]
         Resource = [
           "${data.aws_ssm_parameter.ssm_param_support_bucket.value}",

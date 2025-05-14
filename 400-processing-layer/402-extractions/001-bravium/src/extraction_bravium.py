@@ -24,7 +24,7 @@ region_name = os.environ['REGION']
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
-def incremental_extraction(execution_date, last_date_time, connection_parameters, table_name, column_insert, column_update, raw_bucket_name, source_name, dtini, dtfim,region_name,chunk_size, extraction_period):
+def incremental_extraction(execution_date, last_date_time, connection_parameters, table_name, column_insert, column_update, raw_bucket_name, source_name, dtini, dtfim,region_name,chunk_size, extraction_period, pk, sk):
     """Função dedicada a implementação da extração incremental dos dados da mssql da Amveb 
     baseado na coluna de data de criação do registro na tabela de origem
 
@@ -58,31 +58,62 @@ def incremental_extraction(execution_date, last_date_time, connection_parameters
         dtini, dtfim = func_help.calculate_load_period(dtini, dtfim, last_date_time, source_name)
         
         # Verificar se column_update existe e montar a query dinamicamente
-        if column_update:  # Se column_update tem valor, então pode ser usada na WHERE e ORDER BY
-            query = f"""
-                    SELECT *,
-                           COALESCE(CONVERT(DATETIME, {column_update}), CONVERT(DATETIME, {column_insert})) AS reference_date
-                    FROM {table_name}
-                    WHERE 
-                        (CONVERT(DATETIME, {column_insert}) > CONVERT(DATETIME,'{dtini}.000', 120)
-                        AND CONVERT(DATETIME, {column_insert}) <= CONVERT(DATETIME, '{dtfim}.000', 120))
-                    OR 
-                        (CONVERT(DATETIME, {column_update}) > CONVERT(DATETIME,'{dtini}.000', 120)
-                        AND CONVERT(DATETIME, {column_update}) <= CONVERT(DATETIME, '{dtfim}.000', 120))
-                    ORDER BY 
-                        reference_date DESC;
-                """
+        if "tbParticipant" in table_name:
+            if column_update:  # Se column_update tem valor, então pode ser usada na WHERE e ORDER BY
+                    query = f"""
+                        SELECT *,
+                            COALESCE(CONVERT(DATETIME, {column_update}), CONVERT(DATETIME, {column_insert})) AS reference_date
+                        FROM {table_name}
+                        WHERE 
+                        CONVERT(DATETIME, parBirthDate) < CONVERT(DATETIME, '{dtfim}.000', 120) and 
+                        (
+                            (CONVERT(DATETIME, {column_insert}) > CONVERT(DATETIME,'{dtini}.000', 120)
+                            AND CONVERT(DATETIME, {column_insert}) <= CONVERT(DATETIME, '{dtfim}.000', 120))
+                        OR 
+                            (CONVERT(DATETIME, {column_update}) > CONVERT(DATETIME,'{dtini}.000', 120)
+                            AND CONVERT(DATETIME, {column_update}) <= CONVERT(DATETIME, '{dtfim}.000', 120))
+                        )
+                        ORDER BY 
+                            reference_date DESC;
+                    """
+            else:
+                # Montando a query apenas com a coluna de inserção, caso column_update seja vazio ou None
+                query = f"""
+                        SELECT *,
+                            CONVERT(DATETIME, {column_insert}) AS reference_date
+                        FROM {table_name}
+                        WHERE 
+                        CONVERT(DATETIME, parBirthDate) < CONVERT(DATETIME, '{dtfim}.000', 120) and 
+                            CONVERT(DATETIME, {column_insert}) > CONVERT(DATETIME,'{dtini}.000', 120)
+                            AND CONVERT(DATETIME, {column_insert}) <= CONVERT(DATETIME, '{dtfim}.000', 120)
+                        ORDER BY reference_date DESC;
+                    """
         else:
-            # Montando a query apenas com a coluna de inserção, caso column_update seja vazio ou None
-            query = f"""
-                    SELECT *,
-                           CONVERT(DATETIME, {column_insert}) AS reference_date
-                    FROM {table_name}
-                    WHERE 
-                        CONVERT(DATETIME, {column_insert}) > CONVERT(DATETIME,'{dtini}.000', 120)
-                        AND CONVERT(DATETIME, {column_insert}) <= CONVERT(DATETIME, '{dtfim}.000', 120)
-                    ORDER BY reference_date DESC;
-                """
+            if column_update:
+                query = f"""
+                        SELECT *,
+                            COALESCE(CONVERT(DATETIME, {column_update}), CONVERT(DATETIME, {column_insert})) AS reference_date
+                        FROM {table_name}
+                        WHERE 
+                            (CONVERT(DATETIME, {column_insert}) > CONVERT(DATETIME,'{dtini}.000', 120)
+                            AND CONVERT(DATETIME, {column_insert}) <= CONVERT(DATETIME, '{dtfim}.000', 120))
+                        OR 
+                            (CONVERT(DATETIME, {column_update}) > CONVERT(DATETIME,'{dtini}.000', 120)
+                            AND CONVERT(DATETIME, {column_update}) <= CONVERT(DATETIME, '{dtfim}.000', 120))
+                        ORDER BY 
+                            reference_date DESC;
+                    """
+            else:
+                # Montando a query apenas com a coluna de inserção, caso column_update seja vazio ou None
+                query = f"""
+                        SELECT *,
+                            CONVERT(DATETIME, {column_insert}) AS reference_date
+                        FROM {table_name}
+                        WHERE 
+                            CONVERT(DATETIME, {column_insert}) > CONVERT(DATETIME,'{dtini}.000', 120)
+                            AND CONVERT(DATETIME, {column_insert}) <= CONVERT(DATETIME, '{dtfim}.000', 120)
+                        ORDER BY reference_date DESC;
+                    """
         
         con = pyodbc.connect(**connection_parameters)
 
@@ -135,6 +166,8 @@ def incremental_extraction(execution_date, last_date_time, connection_parameters
         func_help.update_item_dynamodb_processed(
             DYNAMO_TABLE_NAME_CONFIG_INGESTION,
                 dynamodb_client,
+                pk,
+                sk,
                 tabela,
                 banco,
                 execution_date_time, 
@@ -164,9 +197,11 @@ def lambda_handler(event, context):
 
     
     try:
-        secret_name =  event['secrets_value_name'] # os.environ['SECRET_NAME']
-        source_name = event['database'].upper() #os.environ['SOURCE_NAME'].upper()
+        secret_name =  event['secrets_value_name'] 
+        source_name = event['database'].upper()
 
+        pk = event['pk'] 
+        sk = event['sk'] 
         table_name = event['owner'] + "." + event['table_name'] 
         input_execution_date = event['last_execution_date']
         columns = event["column_updated"]
@@ -201,11 +236,11 @@ def lambda_handler(event, context):
             input_execution_date = datetime.now() 
     
         if extraction_type == "incremental":
-            result = incremental_extraction(input_execution_date,last_date_time,connection_parameters,table_name,column_insert, column_update,raw_bucket_name,source_name,dtini, dtfim, region_name,chunk_size, extraction_period)
+            result = incremental_extraction(input_execution_date,last_date_time,connection_parameters,table_name,column_insert, column_update,raw_bucket_name,source_name,dtini, dtfim, region_name,chunk_size, extraction_period, pk, sk)
         
         result = {
             "status": "success",
-            "message": f"Extração completa da tabela: {table_name}" #{table_name}
+            "message": f"Extração completa da tabela: {table_name}" 
         }
         return result 
     except Exception as e:

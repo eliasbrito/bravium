@@ -16,9 +16,7 @@ data "aws_ssm_parameter" "private_subnet_0_id" {
 data "aws_ssm_parameter" "private_subnet_1_id" {
   name = "/${module.workspace.environment}/private-subnet-1/id"
 }
-# data "aws_ssm_parameter" "private_subnet_2_id" {
-#   name = "/${module.workspace.environment}/private-subnet-2/id"
-# }
+
 
 locals {
   private_subnets_list = nonsensitive(split(",", "${data.aws_ssm_parameter.private_subnet_0_id.value},${data.aws_ssm_parameter.private_subnet_1_id.value}"))
