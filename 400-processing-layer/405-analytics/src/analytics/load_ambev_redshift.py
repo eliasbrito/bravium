@@ -162,19 +162,23 @@ def lambda_handler(event, context):
                     continue
             #remove colunas de particionamento
             try:
-                sql_cmd = f"""
-                                ALTER TABLE {target_table} DROP COLUMN {column_insert}_year;
-                                ALTER TABLE {target_table} DROP COLUMN {column_insert}_month;
-                                ALTER TABLE {target_table} DROP COLUMN {column_insert}_day;
-                            """
-                print(sql_cmd)
-                cursor.execute(sql_cmd)
-                conn.commit()
+                 sql_cmd = f"""
+                                 ALTER TABLE {target_table} DROP COLUMN {column_insert}_year;
+                                 ALTER TABLE {target_table} DROP COLUMN {column_insert}_month;
+                                 ALTER TABLE {target_table} DROP COLUMN {column_insert}_day;
+                             """
+                 print(sql_cmd)
+                 cursor.execute(sql_cmd)
+                 conn.commit()
                     
             except Exception as e:
                 conn.rollback()
-                print(f"Erro ao remover colunas de partição da tabela {target_table}: {e}")
-                continue
+                if "column" in str(e).lower() and "of relation" in str(e).lower() and "does not exist" in str(e).lower():
+                    print(f"Erro ao remover colunas de partição da tabela {target_table}: {e}")
+                else:
+                    print(f"Erro ao editar tabela {target_table}: {e}")
+                    continue
+                 
             # Deleta registros
             try:
                 if column_update:

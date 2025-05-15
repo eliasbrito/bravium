@@ -64,7 +64,7 @@ module "analytics_bravium_lambda_function" {
 
   function_name = "${module.workspace.organization}-analytics-bravium-${module.workspace.environment}"
   lambda_role   = "${aws_iam_role.iam_role_analytics_bravium_lambda.arn}"
-  description   = "Lambda responsible for the process of creating the analytics bravium according to the parameterization of the Dynamodb table"
+  description   = "Lambda responsible for get data from curated bucket via iceberg and load into Redshift creating the analytics bravium according to the parameterization of the Dynamodb table"
   handler       = "load_bravium_redshift.lambda_handler"
   runtime       = "python3.12"
   memory_size   = "${var.analytics_bravium_memory_size}"
@@ -107,7 +107,7 @@ module "analytics_ambev_lambda_function" {
 
   function_name = "${module.workspace.organization}-analytics-ambev-${module.workspace.environment}"
   lambda_role   = "${aws_iam_role.iam_role_analytics_bravium_lambda.arn}"
-  description   = "Lambda responsible for the process of creating the analytics ambev according to the parameterization of the Dynamodb table"
+  description   = "Lambda responsible for get data from curated bucket via COPY command and load into Redshiftthe creating the analytics ambev according to the parameterization of the Dynamodb table"
   handler       = "load_ambev_redshift.lambda_handler"
   runtime       = "python3.12"
   memory_size   = "${var.analytics_ambev_memory_size}"
