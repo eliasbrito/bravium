@@ -119,12 +119,12 @@ variable "max_retries_raw_to_cleaned" {
 
 variable "timeout_cleaned_to_curated" {
   description = "The job timeout in minutes"
-  default     = 1440
+  default     = 120
 }
 
 variable "timeout_raw_to_cleaned" {
   description = "The job timeout in minutes"
-  default     = 1440
+  default     = 120
 }
 
 variable "max_concurrent_cleaned_to_curated" {

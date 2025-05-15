@@ -1,14 +1,15 @@
-# Data Lake Essentials #
+# Bravium Data Lake #
 
 ## **1 - Purpose**
 
 This project has a set of modules for creating the infrastructure of a DataLake. Among these modules we have the following resources:
 
+* Network configuration
 * Storage Layer
+* Integration Layer
 * Processing Layer
 * Ocherstration Layer
-* Visualization Layer
-* Security Layer 
+* Observability Layer 
 
 The modules are capable of loading multiple resources into DataLake, removing the complexity of uploading individual resources, and only need to pass a few parameters to create the resources. 
 
@@ -16,92 +17,95 @@ The modules are capable of loading multiple resources into DataLake, removing th
 ![alt text](arquitetura_datalake.png)
 
 ## 3 - How to use
-To execute the following modules we just need to make a reference and change the parameters of the variables. As we can see in the example below:
 
-1. To execute this module, simply make the source call to the module.
+Each layer should be deployed in the following order to ensure interdependences
 
-- `source` The path where the module is located must be inserted.
+	000-backend
 
-    ```
-    source= "../../modules/glue_cleaned_to_curated"
-    ``` 
+	100-network-layer
+		101-network
+		102-security-groups
 
--  The project makes use of the `workspace` module that are variables used in all modules, in it must be changed the variables.
+	200-storage-layer
+		201-s3-logging
+		202-s3-buckets
+		203-dynamodb
+		204-redshift
+		205-redshift-config
 
-    ```
-    workspace_name - Name of workspace (dev, stage, prod)
-    ``` 
+	300-integration-layer
+		301-sns
+		303-reverse-proxy
 
+	400-processing-layer
+		401-lambda
+		402-extractions
+			001-bravium
+			002-ambev
+		403-processing
+		404-catalog
+		405-analytics
 
-    ```
-    organization - Name of client (solvimm)
-    ``` 
-	
-2. The module can be called up within a `main.tf` in this project we have layers that have a main.tf for creating each module. But it is possible to create a new `main.tf` and just reference each module.
+	500-orchestration-layer
+		501-stepfunctions
+		502-eventbridge
 
-3. The bucket script codes are located in the folders `layer`, one for each respective resource
+	600-observability-layer
+		601-db-secret
+		602-volume-efs
+		603-database-rds
+		604-service-ecs
+		605-load-balancer
+		606-iam-user
 
+Use the terraform commands do deploy the infrastructure
 
-- Exemple to execute `main.tf` locate in 300-processing-layer
-  ```
-  module "glue_cleaned_to_curated" {
-	source          = "../../modules/glue_cleaned_to_curated"
-	name            = "${var.name_cleaned_to_curated}"
-	script_location = "${var.script_location_cleaned_to_curated}"
-	arguments       = "${var.arguments_cleaned_to_curated}"
-	language        = "${var.language_cleaned_to_curated}"
-	bookmark        = "${var.bookmark_cleaned_to_curated}"
-	role_arn        = "${var.role_arn_cleaned_to_curated}"
-  }
-  ```
+### Backend
+$ terraform init
 
-	You can build a new main.tf and select only the modules you need.
+$ terraform apply
 
-4. To use the modules there is a logical order of dependencies, this order exists because the next layer may need a resource created in the previous layer. 
-The order of execution of the modules should be as follows
-	- 200 - Storage
-	- 300 - Processing
-	- 400 - Orchestration
-	- 500 - Visualization
-	- 600 - Security
+The backend deployment should only be done the first time a new account is used.
 
+### Layer configuration files
 
-5. For each module there is a `readme` with the details of the variables and which parameters are needed to create the module and how to use them.
-The modules need variables to be created, so we have this detail in the `readme` of each module. There we find the parameters that are used as default and which are mandatory for the use of the module.
-	- [Storage - S3](modules/s3Buckets/README.md)
-	- [Storage - DMS ](modules/dms/README.md)
-	- [Storage - Crawler](modules/glue-crawler/README.md)
-	- [Storage - DynamoDB](modules/dynamoDB/README.md)
-	- [Processing](modules/glue_raw_to_cleaned/README.md)
-	- [Orchestration](modules/stepfunction/README.md)
-	- [Visualization](modules/quicksight/README.md)
-	- [Security - LakeFormation](modules/lakeformation/README.md)
-	- [Security - Secrets Manager](modules/secrets-manager/README.md)
-	
+It must be ensured that the backend files and tfvars in the etc folder of each layer of the project are created and configured for the desired environment, especially if it is a new environment.
+
+The file env.conf inside the folder layer/sub-layer/etc/backend
+
+The file <env>.conf inside the folder layer/sub-layer/etc/backend
+
+	Bucket = State bucket created when deploying the project backend in the account you are trying to deploy to.
+
+	Key = Key that will be used to separate the terraform state within the state bucke
+
+	Region = Region where the deployment should be performed and where the backend is located.
+
+The file <env>.tfvars inside the folder layer/sub-layer/etc/tfvars specifies the environmet variables for that layer.
+
+### Layer deploy
+
+#### Deployment must be performed following the logical order of the project structure by executing the following Terraform commands:
+
+	$ terraform init -backend-config="./etc/backend/<env>.conf"
+	$ terraform workspace new <env>
+	$ terraform workspace select <env>
+	$ terraform apply -var-file="./etc/tfvars/<env>.tfvars"
 
 ## 4 - Important Notes
 #### Unexpected changes during plan and apply
-Unexpected changes during plan and implementation
-When configuring modules for "create before destroy" behavior, any change to a rule will cause a new group to be created with all the new rules. This can make a small change seem like a big one, but it is intentional and should not cause concern.
 
+Use terraform plan before apply
 
+Make sure the terraform workspace is set correctly
 
 ## 5 - Requirements
-
-This project was developed in Terraform, so we have a few steps to start with:
-	
-	$ terraform init
-    $ terraform workspace new (name of workspace)
-    $ terraform plan
-	$ terraform apply
-	
-
 [More details Terraform](https://developer.hashicorp.com/terraform/intro)
 
 | Name | Version |
 |------|---------|
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.0.0 |
-| <a name="requirement_aws"></a> [aws](#requirement\_aws) | >= 4.0.0 |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.8.5 |
+| <a name="requirement_aws"></a> [aws-cli](#requirement\_aws) | >= 2.22.28 |
 
 More details for instalation of Terraform:
 [Install Terraform](https://developer.hashicorp.com/terraform/downloads)

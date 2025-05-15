@@ -149,24 +149,6 @@ module "redshift_cluster" {
   availability_zone                    = var.availability_zone
 }
 
-######################################################################################################################
-# REDSHIFT GLUE CONNECTION
-######################################################################################################################
-
-resource "aws_glue_connection" "redshift_connection" {
-  connection_properties = {
-    JDBC_CONNECTION_URL = "jdbc:redshift://${module.redshift_cluster.cluster_endpoint}/${module.redshift_cluster.cluster_database_name}"
-    SECRET_ID = aws_secretsmanager_secret.master_secrets.name
-  }
-
-  name = "${module.workspace.organization}-redshift-cluster-connection-${module.workspace.environment}"
-
-  physical_connection_requirements {
-    availability_zone      = data.aws_ssm_parameter.redshift_subnets_azs[0].value
-    security_group_id_list = [data.aws_ssm_parameter.redshift_vpc_sg.value]
-    subnet_id              = data.aws_ssm_parameter.redshift_subnets[0].value
-  }
-}
 
 ######################################################################################################################
 # PARAMETER STORE OUTPUTS
@@ -187,12 +169,6 @@ resource "aws_ssm_parameter" "redshift_cluster_identifier" {
   name  = "/${module.workspace.environment}/redshift-cluster/identifier"
   type  = "String"
   value = module.redshift_cluster.cluster_identifier
-}
-
-resource "aws_ssm_parameter" "redshift_glue_connection_name" {
-  name  = "/${module.workspace.environment}/redshift-glue-connection/name"
-  type  = "String"
-  value = aws_glue_connection.redshift_connection.name
 }
 
 resource "aws_ssm_parameter" "redshift_credentials_secret" {
