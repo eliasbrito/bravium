@@ -33,7 +33,7 @@ resource "aws_iam_policy" "iam_policy_for_step_function" {
           "${data.aws_ssm_parameter.ingestion_event_lambda_function.value}:$LATEST",
           "${data.aws_ssm_parameter.extraction_bravium_lambda_function.value}:$LATEST",
           "${data.aws_ssm_parameter.analytics_ambev_lambda_function_parameter_arn.value}:$LATEST",
-           "${data.aws_ssm_parameter.analytics_bravium_lambda_function_parameter_arn.value}:$LATEST"
+          "${data.aws_ssm_parameter.analytics_bravium_lambda_function_parameter_arn.value}:$LATEST"
         ]
       },
       {
@@ -42,7 +42,8 @@ resource "aws_iam_policy" "iam_policy_for_step_function" {
           "ecs:RunTask"
         ],
         "Resource": [
-          "${data.aws_ssm_parameter.aws_ecs_task_definition.value}"
+          "${data.aws_ssm_parameter.aws_ecs_task_definition.value}",
+          "${data.aws_ssm_parameter.aws_ecs_readshift_load_ambev_task_definition.value}"
         ]
       },
       {
@@ -61,7 +62,9 @@ resource "aws_iam_policy" "iam_policy_for_step_function" {
         "Effect": "Allow",
         "Resource": [
           "${data.aws_ssm_parameter.aws_ecs_task_definition_execution_role_arn.value}",
-          "${data.aws_ssm_parameter.aws_ecs_task_definition_task_role_arn.value}"
+          "${data.aws_ssm_parameter.aws_ecs_task_definition_task_role_arn.value}",
+          "${data.aws_ssm_parameter.aws_ecs_task_redshift_load_ambev_execution_role_arn.value}",
+          "${data.aws_ssm_parameter.aws_ecs_task_redshift_load_ambev_definition_role_arn.value}"
         ],
         "Condition": {
           "StringLike": {

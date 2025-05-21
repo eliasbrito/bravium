@@ -7,13 +7,6 @@ variable "aws_region" {
   default     = "us-east-1"
 }
 
-
-variable "role_cross_account_dynamodb" {
-  description = "Role arn to access DynamoDB tables in the other account"
-  type        = string
-  default     = "arn:aws:iam::339712989384:role/role-dynamodb-lambda"
-}
-
 variable "ingestion_event_memory_size" {
   description = "Specifies the amount of memory allocated to the Lambda function."
   type = string

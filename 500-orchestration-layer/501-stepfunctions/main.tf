@@ -83,13 +83,28 @@ data "aws_ssm_parameter" "ssm_param_ecs_cluster" {
   with_decryption = true
 }
 
+data "aws_ssm_parameter" "ssm_param_ecs_readshift_load_ambev_cluster" {
+  name      =  "/${module.workspace.environment}/ecs-redshift-load-ambev/arn"
+  with_decryption = true
+}
+
 data "aws_ssm_parameter" "aws_ecs_task_definition" {
   name      = "/${module.workspace.environment}/${var.ecs_cluster_name}-task-definition/arn"
   with_decryption = true
 }
 
+data "aws_ssm_parameter" "aws_ecs_readshift_load_ambev_task_definition" {
+  name      = "/${module.workspace.environment}/ecs-redshift-load-ambev-task-definition/arn"
+  with_decryption = true
+}
+
 data "aws_ssm_parameter" "task_security_group" {  
   name            = "/${module.workspace.environment}/ecs-full-load-sg/id"
+  with_decryption = true
+}
+
+data "aws_ssm_parameter" "redshift_vpc_sg" {
+  name            = "/${module.workspace.environment}/redshift-sg/id"
   with_decryption = true
 }
 
@@ -113,6 +128,15 @@ data "aws_ssm_parameter" "aws_ecs_task_definition_task_role_arn" {
   with_decryption = true
 }
 
+data "aws_ssm_parameter" "aws_ecs_task_redshift_load_ambev_execution_role_arn" {  
+  name            = "/${module.workspace.environment}/ecs-redshift-load-ambev-execution-task-definition-role/arn"
+  with_decryption = true
+}
+
+data "aws_ssm_parameter" "aws_ecs_task_redshift_load_ambev_definition_role_arn" {  
+  name            = "/${module.workspace.environment}/ecs-redshift-load-ambev-task-task-definition-role/arn"
+  with_decryption = true
+}
 
 data "aws_ssm_parameter" "analytics_bravium_lambda_function_parameter_arn" {
   name      = "/${module.workspace.environment}/lambda-function-analytics-bravium/arn"
@@ -230,26 +254,40 @@ resource "aws_sfn_state_machine" "state_machine" {
                     },
                     "Load Ambev Redshift": {
                       "Arguments": {
-                        "FunctionName": "${data.aws_ssm_parameter.analytics_ambev_lambda_function_parameter_arn.value}:$LATEST",
-                        "Payload": "{% $states.input %}"
+                        "Cluster": "${data.aws_ssm_parameter.ssm_param_ecs_readshift_load_ambev_cluster.value}",
+                        "LaunchType": "FARGATE",
+                        "NetworkConfiguration": {
+                          "AwsvpcConfiguration": {
+                            "AssignPublicIp": "ENABLED",
+                            "SecurityGroups": [
+                              "${data.aws_ssm_parameter.redshift_vpc_sg.value}"
+                            ],
+                            "Subnets": [
+                              for idx in range(0, 2) : data.aws_ssm_parameter.private_subnets[idx].value
+                            ]
+                          }
+                        },
+                        "Overrides": {
+                          "ContainerOverrides": [
+                            {
+                              "Environment": [
+                                {
+                                  "Name": "INPUT",
+                                  "Value": "{% $string($states.input) %}"
+                                },
+                                {
+                                  "Name": "TASK_TOKEN_ENV_VARIABLE",
+                                  "Value": "{% $states.context.Task.Token %}"
+                                }
+                              ],
+                              "Name": "${module.workspace.organization}-ecs-redshift-load-ambev-${module.workspace.environment}"
+                            }
+                          ]
+                        },
+                        "TaskDefinition": "${data.aws_ssm_parameter.aws_ecs_readshift_load_ambev_task_definition.value}"
                       },
+                      "Resource": "arn:aws:states:::ecs:runTask.sync",
                       "Next": "Ambev Parallel Success",
-                      "Output": "{% $states.result.Payload %}",
-                      "Resource": "arn:aws:states:::lambda:invoke",
-                      "Retry": [
-                        {
-                          "BackoffRate": 2,
-                          "ErrorEquals": [
-                            "Lambda.ServiceException",
-                            "Lambda.AWSLambdaException",
-                            "Lambda.SdkClientException",
-                            "Lambda.TooManyRequestsException"
-                          ],
-                          "IntervalSeconds": 1,
-                          "JitterStrategy": "FULL",
-                          "MaxAttempts": 3
-                        }
-                      ],
                       "Type": "Task"
                     },
                     "Start Ambev Cleaned Crawler": {
