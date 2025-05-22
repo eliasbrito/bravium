@@ -138,7 +138,7 @@ def load_data():
                     print(f"Tabela já existe: {target_table}")
                 else:
                     print(f"Erro ao criar tabela {target_table}: {e}")
-                    continue
+                    raise e
         else:
             #Criando a tabela
             try:
@@ -154,7 +154,8 @@ def load_data():
                     print(f"Tabela já existe: {target_table}")
                 else:
                     print(f"Erro ao criar tabela {target_table}: {e}")
-                    continue
+                    raise e
+
             #remove colunas de particionamento
             try:
                 sql_cmd = f"""
@@ -169,9 +170,9 @@ def load_data():
             except Exception as e:
                 conn.rollback()
                 print(f"Erro ao remover colunas de partição da tabela {target_table}: {e}")
-                continue
             # Deleta registros
             try:
+                print(f"Iniciando DELETE tabela: {target_table}")
                 if column_update:
                     delete_query = f"""
                         DELETE FROM {target_table}
@@ -187,14 +188,17 @@ def load_data():
                         AND {column_insert}::timestamp <= '{dtfim}';
                     """
                 print(delete_query)
+                print(f"Executando DELETE tabela: {target_table}")
                 cursor.execute(delete_query)
                 conn.commit()
             except Exception as e:
                 conn.rollback()
                 print(f"Erro ao deletar da tabela {target_table}: {e}")
-                continue
+                raise e
+
             # Insere registros da tabela externa
             try:
+                print(f"Iniciando COPY tabela: {target_table}")
                 insert_query = f"""
                             COPY {target_table}
                             FROM 's3://{CURATED_BUCKET_NAME}/{GLUE_DATABASE}/{table_name}/'
@@ -206,7 +210,7 @@ def load_data():
             except Exception as e:
                 conn.rollback()
                 print(f"Erro ao inserir na tabela {target_table}: {e}")
-                continue
+                raise e
      
     # Fechando conexão e cursor após todas as operações
     cursor.close()
